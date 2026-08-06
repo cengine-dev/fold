@@ -89,18 +89,22 @@ int main()
         // Casco do common: fonte do The-Forge, os DOIS batchers DESLIGADOS. O
         // casco e so de texto.
         //
-        // O forgesprite liga no degrau 11 (arte). O forgeline, no degrau em que
-        // aparecer geometria que precise de POSICAO EXATA — a cerca, o redil, o
-        // raio de presenca do cao. O cue aprendeu isso da forma cara: borda
-        // desenhada com texto nao mede o que se pede, porque a fonte nao e
-        // monoespacada.
+        // O forgesprite liga no degrau 11 (arte). O forgeline ligou AQUI, no
+        // degrau 02, porque o consumidor dele chegou aqui: **o raio de presenca
+        // do cao**.
+        //
+        // Ele nao e decoracao — e a regra do jogo desenhada. Sem ver onde a linha
+        // esta, o jogador nao tem como aprender onde ela esta, e o degrau nao
+        // teria como ser validado jogando. O plano previa o forgeline para "o
+        // degrau em que aparecer geometria que precise de posicao exata"; era
+        // este.
         TheForgeWindowDesc windowDesc = {};
         windowDesc.appName = kAppName;
         windowDesc.width = 1280;
         windowDesc.height = 720;
         windowDesc.fontPath = "TitilliumText/TitilliumText-Bold.otf";
         windowDesc.sprites.atlasPath = nullptr;
-        windowDesc.lines.enabled = false;
+        windowDesc.lines.enabled = true;
 
         // Modo PROPRIO por construcao: a cengine dirige o loop e o The-Forge
         // entra como biblioteca atras do IWindowManager.

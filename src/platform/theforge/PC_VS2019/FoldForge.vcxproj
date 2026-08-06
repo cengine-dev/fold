@@ -42,7 +42,10 @@
   <ItemGroup>
     <!-- entry point + composition root (na raiz de src, padrao dos irmaos) -->
     <ClCompile Include="$(GameRoot)src\main_theforge.cpp" />
-    <!-- dominio (src/fold/domain/): nasce VAZIO; o cao e a ovelha chegam no 02. -->
+    <!-- dominio (src/fold/domain/): C++ puro, sem The-Forge e sem cengine -->
+    <ClCompile Include="$(GameRoot)src\fold\domain\Dog.cpp" />
+    <ClCompile Include="$(GameRoot)src\fold\domain\Presence.cpp" />
+    <ClCompile Include="$(GameRoot)src\fold\domain\Pasture.cpp" />
     <!-- pontes The-Forge do platform-theforge-common (checkout irmao) -->
     <ClCompile Include="$(CommonRoot)src\TheForgeCommon\TheForgeWindowManager.cpp" />
     <ClCompile Include="$(CommonRoot)src\TheForgeCommon\ForgeUi.cpp" />

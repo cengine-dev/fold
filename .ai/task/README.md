@@ -63,8 +63,8 @@ de o consumidor forcar (ADR 0002).
 | # | Task | Status | Categoria | A pergunta que ele isola |
 |---|------|--------|-----------|--------------------------|
 | 01 | [Bootstrap do casco](01-bootstrap-casco.md) | done | Plataforma | o molde do Cue, sem novidade — de proposito |
-| 02 | [Dominio: o cao cansa, a ovelha foge](02-dominio-presenca-estamina.md) | in progress | Dominio | **presenca** e **estamina** |
-| 03 | Dominio: rebanho e obstaculos | todo | Dominio | **2a evidencia da 22a**, em dois usos |
+| 02 | [Dominio: o cao cansa, a ovelha foge](02-dominio-presenca-estamina.md) | done | Dominio | **presenca** e **estamina** |
+| 03 | [Dominio: rebanho e obstaculos](03-dominio-rebanho-obstaculos.md) | in progress | Dominio | **2a evidencia da 22a**, em dois usos |
 | 04 | Dominio: a cerca e o redil | todo | Dominio | **a pergunta do GRUPO** |
 | 05 | Dominio: o lobo | todo | Dominio | a 2a IA; vida e defesa nascem aqui |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
@@ -121,8 +121,18 @@ rebanho, e o jogo vira sorte. E nao e testavel — um teste so poderia afirmar "
 soma deu este vetor".
 
 > O certo sao **duas regras geometricas**: fugir do cao, e nao se sobrepor. **A
-> coesao cai de graca**, porque ovelhas empurradas pelo mesmo cao vao para o
-> mesmo lado. E a regra que nao precisa existir.
+> coesao NAO cai de graca — ela e comprada com DISTANCIA.**
+
+*(Corrigido no degrau 02, medindo.* O plano dizia que a coesao caia de graca
+porque "ovelhas empurradas pelo mesmo cao vao para o mesmo lado". **Isso vale so a
+distancia:** cada ovelha foge pela SUA linha ate o cao, e de perto essas linhas se
+abrem em leque — com o cao entre duas, elas vao para lados opostos. Nenhuma
+quantidade de presenca conserta: e geometria.
+
+**E a correcao melhora o jogo.** Se a coesao fosse automatica, empurrar o rebanho
+seria apontar e andar; assim, e o JOGADOR quem fornece a coesao, com a propria
+posicao — a fronteira-titulo fazendo o que promete. A terceira regra dos boids
+continua fora, e agora por um motivo melhor.*)
 
 **2. O cao empurrar por colisao.** Mataria a fronteira-titulo. A ovelha reage a
 PRESENCA, nunca ao contato.

@@ -89,9 +89,16 @@ habilidade em que nao da para prever vira jogo de sorte. E nao e testavel: um
 teste so poderia afirmar "a soma deu este vetor", que e reescrever o codigo.
 
 O certo sao **duas regras geometricas e verificaveis**: a ovelha foge do cao
-abaixo de uma distancia, e duas ovelhas nao se sobrepoem. **A coesao cai de
-graca** — ovelhas empurradas pelo mesmo cao vao para o mesmo lado. E a regra que
-nao precisa existir.
+abaixo de uma distancia, e duas ovelhas nao se sobrepoem.
+
+E a coesao? **Ela nao cai de graca — e comprada com DISTANCIA** (medido no degrau
+02, corrigindo a previsao do plano). Cada ovelha foge pela SUA linha ate o cao: de
+longe as linhas sao quase paralelas e o rebanho anda junto; de perto elas se abrem
+em leque, e com o cao no meio o rebanho se rasga.
+
+A terceira regra dos boids continua fora, e agora por um motivo melhor: **e o
+jogador quem fornece a coesao, com a propria posicao.** Se ela fosse automatica,
+empurrar o rebanho seria apontar e andar.
 
 **2. O cao empurrar por colisao.** Mataria a fronteira-titulo: viraria empurrar
 caixas. A ovelha reage a PRESENCA, nunca ao contato.
@@ -133,5 +140,5 @@ A suite do dominio (CMake/CTest) nasce junto com a primeira regra, no degrau 02.
 
 ## Estado
 
-Degrau 01 (casco) done. O plano completo esta em
+Degraus 01 (casco) e 02 (presenca e folego) done. O plano completo esta em
 [`.ai/task/README.md`](.ai/task/README.md).

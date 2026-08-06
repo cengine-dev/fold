@@ -6,25 +6,34 @@
 #include <cengine/core/Time.hpp>
 #include <cengine/input/Keyboard.hpp>
 
+#include "fold/domain/Pasture.h"
+
 class GameRouter;
 
-// PLACEHOLDER do casco (task 01). Nao ha cao, ovelha nem campo — o dominio
-// nasce vazio de proposito, e a primeira regra chega no degrau 02.
+// ANDAIME do degrau 02: um pedaco de pasto, o cao e quatro ovelhas.
 //
-// O que esta cena prova: que o estado `game` carrega, desenha e devolve o
-// controle ao menu. So isso, e e o suficiente para o casco estar de pe.
+// O que ele existe para deixar validavel A OLHO:
 //
-// Ela le o TECLADO, e o teclado deve bastar para o jogo inteiro: o cao anda com
-// as setas, as habilidades sao teclas, e a oferta de aprimoramento cabe em
-// 1/2/3. Se isso se confirmar, este e o primeiro jogo desde o delve sem uma
-// linha de ponteiro — e sera informacao para a revisao, e nao lacuna.
+// - **o alcance da presenca e um CIRCULO desenhado.** E a regra do jogo em
+//   forma, e nao decoracao: sem ver onde a linha esta, o jogador nao tem como
+//   aprender onde ela esta;
+// - **andar empurra devagar; correr empurra no teto da ovelha** — e a barra de
+//   folego mostra o preco;
+// - **de longe o rebanho anda junto; de perto ele se rasga.** Este e o achado do
+//   degrau, e a razao de o jogo ter habilidade: a coesao nao e de graca, ela e
+//   comprada com DISTANCIA;
+// - **o cao ATRAVESSA a ovelha, e isso e um buraco conhecido.** O degrau 03 vai
+//   fecha-lo bloqueando o cao — que nao e empurrar.
+//
+// Nao ha cerca nem redil (04), nem lobo (05). O pasto e infinito, e a camera nao
+// existe: o mundo maior que a tela chega no degrau 09.
 class ForgeGameScene final: public cengine::core::IScene
 {
 public:
     ForgeGameScene(std::shared_ptr<GameRouter> gameRouter, cengine::input::Keyboard& keyboard);
 
-    void onEnter() override {}
-    void update(cengine::core::Seconds) override {}
+    void onEnter() override;
+    void update(cengine::core::Seconds) override;
     void draw() override;
     void input() override;
     void onExit() override {}
@@ -32,4 +41,14 @@ public:
 private:
     std::shared_ptr<GameRouter> m_gameRouter;
     cengine::input::Keyboard&   m_keyboard;
+
+    fold::domain::Pasture m_pasture{fold::domain::Dog{}, {}};
+
+    /// A ordem do quadro, lida no `input()` e consumida no `update()`.
+    ///
+    /// Ela e ESTADO, e nao evento: andar e uma tecla SEGURADA, e o `update` roda
+    /// 0..N vezes por quadro enquanto o `input` roda uma. Guardar a ordem e o que
+    /// faz os N passos do quadro usarem a mesma direcao — que e a diferenca entre
+    /// o cao andar e o cao tremer.
+    fold::domain::Command m_command;
 };

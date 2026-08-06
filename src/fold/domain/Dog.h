@@ -1,0 +1,101 @@
+#pragma once
+
+#include "fold/domain/Vec2.h"
+
+namespace fold::domain {
+
+/// O passo da simulacao, em segundos.
+///
+/// Ele e uma CONSTANTE, e nao um parametro, pela mesma razao que o Cue
+/// registrou: a `cengine::core::EngineManager` ja chama `update(dt)` com passo
+/// fixo, e **uma funcao que ACEITA `dt` pode receber o `dt` errado; uma que nao
+/// aceita nao pode.**
+///
+/// Aqui isso compra uma coisa concreta: "o cao fica parado neste ponto e a
+/// ovelha acaba naquele" vira uma afirmacao testavel.
+inline constexpr float kStep = 1.0f / 60.0f;
+
+// --- os ATRIBUTOS do cao ---
+//
+// Estamina e alcance nascem AGORA porque tem leitor imediato: correr cansa, e a
+// ovelha foge do alcance. **Vida e defesa nascem no degrau 05**, com o lobo, que
+// e quem morde — campo que ninguem le e a antecipacao que a casa cobra das libs.
+
+inline constexpr float kMaxStamina = 100.0f;
+
+/// Andar nao cansa; correr, sim. E o unico gasto que existe no jogo.
+inline constexpr float kStaminaDrainPerSecond = 34.0f;   // ~3s de corrida cheia
+inline constexpr float kStaminaRecoverPerSecond = 20.0f; // ~5s para encher
+
+/// Quanto e preciso RECUPERAR antes de poder correr de novo, depois de zerar.
+///
+/// Sem este limiar o cao sem folego alterna correr/andar a cada quadro: um
+/// quadro repoe um pingo de estamina, o quadro seguinte gasta, e o resultado e
+/// um solavanco em vez de uma decisao. **O limiar transforma "acabou" num
+/// estado, e nao num instante.**
+inline constexpr float kWindedUntil = 30.0f;
+
+/// As duas velocidades, e a relacao entre elas E o jogo.
+///
+/// # O numero do ANDAR foi corrigido pela suite, e o motivo vale mais que ele
+///
+/// A primeira versao usou 55, com o raciocinio de que "andar (55) e mais lento
+/// que a fuga (70), entao andando voce perde terreno e so a corrida empurra o
+/// rebanho". A primeira metade e verdade; **a segunda nao.**
+///
+/// Medindo, aparece um equilibrio que ninguem tinha previsto: a ovelha que
+/// escapa do alcance PARA, o cao que continua andando volta a alcanca-la, e ela
+/// foge de novo. Ela fica cavalgando a BORDA do alcance — e o rebanho acaba
+/// empurrado na velocidade do CAO, e nao parado.
+///
+/// > **A velocidade com que o rebanho anda e `min(velocidade do cao, fuga da
+/// > ovelha)`.** Andar empurra na velocidade de quem anda; correr empurra no
+/// > teto da ovelha.
+///
+/// Com 55 contra 70, a corrida rendia so 27% a mais — pouco para um recurso que
+/// se pretende central. Com **40**, ela rende 75% a mais no empurrao e 2,4 vezes
+/// no deslocamento, e a estamina vira uma decisao de verdade.
+///
+/// Nenhuma regra nova foi escrita para isso: mudou um numero, porque a suite
+/// mostrou o que a relacao entre eles realmente produz.
+inline constexpr float kWalkSpeed = 40.0f;
+inline constexpr float kRunSpeed = 95.0f;
+
+/// A ordem do jogador para este passo.
+///
+/// A direcao NAO precisa ser unitaria: o dominio normaliza. Isso e de proposito
+/// — a cena junta duas teclas e entrega o resultado, e "diagonal anda mais
+/// rapido" (o bug classico de somar dois eixos) deixa de ser possivel aqui
+/// dentro, em vez de ser evitado la fora.
+struct Command
+{
+    Vec2 direction = {};
+    bool running = false;
+};
+
+struct Dog
+{
+    Vec2  position = {};
+    float stamina = kMaxStamina;
+
+    /// Zerou a estamina e ainda nao voltou ao limiar. Ver `kWindedUntil`.
+    bool winded = false;
+
+    /// A que distancia a ovelha comeca a fugir. E o ATRIBUTO central do jogo: a
+    /// unica ferramenta do cao e estar num lugar, e este numero diz o quanto
+    /// "estar num lugar" alcanca.
+    float presence = 60.0f;
+
+    /// Fica MAIS LENTO quando corre? Nao. Ver `kWalkSpeed`/`kRunSpeed`.
+    float walkSpeed = kWalkSpeed;
+    float runSpeed = kRunSpeed;
+};
+
+/// O cao esta correndo NESTE passo? Querer correr nao basta — e preciso ter
+/// folego.
+[[nodiscard]] bool running(const Dog& dog, const Command& command);
+
+/// Um passo do cao: gasta ou repoe folego, e anda.
+void advance(Dog& dog, const Command& command);
+
+} // namespace fold::domain
