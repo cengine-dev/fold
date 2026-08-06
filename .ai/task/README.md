@@ -67,6 +67,8 @@ de o consumidor forcar (ADR 0002).
 | 03 | [Dominio: rebanho e obstaculos](03-dominio-rebanho-obstaculos.md) | done | Dominio | **2a evidencia da 22a**, em dois usos |
 | 04 | [Dominio: a cerca e o redil](04-dominio-cerca-redil.md) | done | Dominio | **a pergunta do GRUPO** |
 | 05 | [Dominio: o lobo](05-dominio-o-lobo.md) | done | Dominio | a 2a IA; vida e defesa nascem aqui |
+| 05b | [A ovelha que pasta](05b-a-ovelha-que-pasta.md) | done | Dominio | *(fora do plano — pedido do dono)* movimento ocioso |
+| 05c | [O cerebro da ovelha](05c-o-cerebro-da-ovelha.md) | done | Dominio | *(fora do plano — pedido do dono)* **onde a decisao acontece** |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
 | 07 | Dominio: XP, nivel e a oferta | todo | Dominio | **progressao entre rodadas** |
 | 08 | Dominio: habilidades e recarga | todo | Dominio | **a rotacao** |

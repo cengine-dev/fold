@@ -7,7 +7,6 @@
 #include "fold/domain/Pen.h"
 #include "fold/domain/Wolf.h"
 #include "fold/domain/Pasture.h"
-#include "fold/domain/Presence.h"
 
 using fold::domain::Command;
 using fold::domain::Dog;

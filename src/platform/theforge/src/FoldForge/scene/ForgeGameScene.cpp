@@ -9,11 +9,11 @@
 
 #include "fold/app/GameRouter.h"
 #include "fold/domain/Field.h"
+#include "fold/domain/Graze.h"
 #include "fold/domain/Obstacle.h"
 #include "fold/domain/Hunt.h"
 #include "fold/domain/Pen.h"
 #include "fold/domain/Wolf.h"
-#include "fold/domain/Presence.h"
 
 #include "ForgeLineUi.h"
 #include "ForgeUi.h"
@@ -21,6 +21,7 @@
 using cengine::input::Key;
 using fold::domain::Command;
 using fold::domain::Dog;
+using fold::domain::grazing;
 using fold::domain::kMaxStamina;
 using fold::domain::kRockRadius;
 using fold::domain::kSheepRadius;
@@ -130,20 +131,25 @@ void drawBar(float x, float y, float width, float fraction, uint32_t colorAbgr)
     return buffer;
 }
 
-/// O rebanho do andaime: sete ovelhas, para que o degrau 03 tenha o que
-/// comprimir. Tres nascem juntas (para ver o rebanho andar como um so, e se
-/// rasgar quando o cao entra no meio) e as outras ficam soltas.
+/// O rebanho do andaime: sete ovelhas.
+///
+/// Elas nascem pelo `grazing()`, e nao pelo construtor cru: e ele que da a cada
+/// uma a propria deriva, deterministicamente a partir do indice. Um rebanho
+/// montado a mao teria `wanderTurn` zero em todas, e as sete andariam em bloco
+/// na mesma direcao — que e exatamente a "correnteza" que o desenho evita.
 std::vector<Sheep> flock()
 {
-    return {
-        Sheep{{620.0f, 200.0f}},
-        Sheep{{648.0f, 214.0f}},
-        Sheep{{624.0f, 232.0f}},
-        Sheep{{860.0f, 330.0f}},
-        Sheep{{400.0f, 380.0f}},
-        Sheep{{980.0f, 180.0f}},
-        Sheep{{760.0f, 420.0f}},
+    const Vec2 places[] = {
+        {620.0f, 200.0f}, {648.0f, 214.0f}, {624.0f, 232.0f}, {860.0f, 330.0f},
+        {400.0f, 380.0f}, {980.0f, 180.0f}, {760.0f, 420.0f},
     };
+
+    std::vector<Sheep> sheep;
+    for (std::size_t i = 0; i < sizeof(places) / sizeof(places[0]); ++i)
+    {
+        sheep.push_back(grazing(places[i], i));
+    }
+    return sheep;
 }
 
 /// Os lobos do andaime: dois, longe do rebanho, para que a ameaca CHEGUE em vez
@@ -316,7 +322,7 @@ void ForgeGameScene::draw()
             forgeui::color::kAccent);
 
     forgeui::drawTextCentered("F O L D", kTitleY, 30.0f, forgeui::color::kTitle);
-    const char* verdict = "degrau 05 — o lobo";
+    const char* verdict = "degrau 05 — o lobo, e a ovelha que pasta";
     uint32_t    verdictColour = forgeui::color::kDim;
 
     if (dead(dog))

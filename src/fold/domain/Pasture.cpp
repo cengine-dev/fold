@@ -3,9 +3,10 @@
 #include <utility>
 
 #include "fold/domain/Field.h"
+#include "fold/domain/Graze.h"
 #include "fold/domain/Hunt.h"
-#include "fold/domain/Presence.h"
 #include "fold/domain/Separation.h"
+#include "fold/domain/SheepBrain.h"
 
 namespace fold::domain {
 namespace {
@@ -47,8 +48,24 @@ Pasture::Report Pasture::step(const Command& command)
         pushOut(m_dog.position, kDogRadius, Circle{obstacle.position, obstacle.radius});
     }
 
-    // 4. AS OVELHAS FOGEM de onde o cao parou — e dos lobos, que assustam de mais
-    //    longe. A MESMA regra, dois chamadores.
+    // 4. AS OVELHAS DECIDEM.
+    //
+    //    A lista de ameacas e montada UMA vez por passo, e nao uma por ovelha:
+    //    ela e a mesma para todas, e o cerebro so a percorre.
+    //
+    //    O cao e os lobos entram nela do mesmo jeito, com raios diferentes — o
+    //    cerebro nao sabe qual e qual, e nao precisa: medo e medo, e a diferenca
+    //    entre os dois ja esta na distancia.
+    std::vector<Threat> threats;
+    threats.reserve(m_wolves.size() + 1);
+    threats.push_back(Threat{m_dog.position, m_dog.presence});
+    for (const Wolf& wolf : m_wolves)
+    {
+        threats.push_back(Threat{wolf.position, kWolfMenace});
+    }
+
+    const Perception around{threats.data(), threats.size()};
+
     for (Sheep& sheep : m_flock)
     {
         if (!sheep.alive)
@@ -56,10 +73,20 @@ Pasture::Report Pasture::step(const Command& command)
             continue;
         }
 
-        flee(sheep, m_dog.position, m_dog.presence);
-        for (const Wolf& wolf : m_wolves)
+        const Decision decision = decide(sheep, around);
+
+        // UM comportamento, UM deslocamento. As duas coisas nunca se somam: e a
+        // regra que protege a promessa do degrau 02 (dentro do alcance, a
+        // resposta a presenca e exatamente a fuga) e a que vai valer para os
+        // comportamentos que ainda nao existem.
+        switch (decision.behaviour)
         {
-            flee(sheep, wolf.position, kWolfMenace);
+        case Behaviour::Fleeing:
+            sheep.position += decision.move;
+            break;
+        case Behaviour::Grazing:
+            graze(sheep);
+            break;
         }
     }
 

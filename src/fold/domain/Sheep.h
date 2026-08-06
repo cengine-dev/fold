@@ -4,6 +4,25 @@
 
 namespace fold::domain {
 
+/// Os parametros com que o cerebro decide.
+///
+/// Todas as ovelhas pensam igual — o que muda de uma para outra sao os NUMEROS
+/// que entram na mesma conta. E a forma que o dono pediu, e ela tem uma
+/// propriedade que vale registrar: **o valor padrao preserva o jogo de hoje**.
+/// O parametro existe, o lugar esta pronto, e nada muda ate alguem dar outro
+/// valor a uma ovelha.
+///
+/// Ha um so por enquanto, e nao cinco: um campo que ninguem le e a antecipacao
+/// que a casa cobra das libs. Os proximos nascem com o comportamento que os
+/// consultar — a sociabilidade com o "agrupar", a coragem com o contagio.
+struct Temperament
+{
+    /// Multiplica o alcance PERCEBIDO de uma ameaca. Menor que 1, ela deixa o
+    /// cao chegar mais perto (a "ovelha temperamental" que o plano previu como
+    /// escalada de fase); maior que 1, ela dispara antes.
+    float alertness = 1.0f;
+};
+
 /// Quanto uma ovelha ocupa. Constante do JOGO, e nao campo da ovelha: o escopo
 /// fechou em ovelhas IGUAIS, e um raio por ovelha guardaria o mesmo numero N
 /// vezes. Ele ganha leitor no degrau 03, com a separacao — mas ja nasce aqui
@@ -30,6 +49,9 @@ inline constexpr float kSheepFleeSpeed = 70.0f;
 /// enquanto o cao esta perto e para no instante em que ele sai do alcance. Dar
 /// inercia a ela seria dar um terceiro numero para o jogador prever, e a
 /// fronteira deste jogo e justamente que a resposta a presenca seja legivel.
+///
+/// O que ela tem e uma DERIVA lenta para quando ninguem esta por perto — e ela
+/// nunca se soma a fuga. Ver `Graze.h`.
 struct Sheep
 {
     Vec2 position = {};
@@ -41,6 +63,15 @@ struct Sheep
     /// lugar so, as passadas do `Pasture::step()`. Tira-la do vetor custaria os
     /// indices, e a contagem do redil precisa saber quantas EXISTIAM.
     bool alive = true;
+
+    /// A direcao da deriva quando ninguem esta por perto, em radianos, e quanto
+    /// ela gira por segundo. Ver `Graze.h` — inclusive por que a ovelha NAO
+    /// pasta enquanto foge.
+    float wander = 0.0f;
+    float wanderTurn = 0.0f;
+
+    /// Com que numeros o cerebro decide por esta ovelha. Ver `SheepBrain.h`.
+    Temperament temperament;
 };
 
 } // namespace fold::domain
