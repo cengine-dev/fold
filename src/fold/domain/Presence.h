@@ -5,7 +5,12 @@
 
 namespace fold::domain {
 
-/// A ovelha foge do cao, se ele estiver dentro do alcance dela.
+/// A ovelha foge de um PONTO, se ele estiver dentro do alcance dado.
+///
+/// Ela recebe posicao e raio em vez de um `Dog`, e isso mudou no degrau 05: o
+/// lobo tambem espanta, com outro raio (`kWolfMenace`, maior). **Uma regra, dois
+/// chamadores** — a alternativa seria uma segunda funcao de fuga com o mesmo
+/// corpo, que e a duplicacao que este ecossistema mais persegue.
 ///
 /// # Esta e a REGRA INTEIRA, e o tamanho dela e o ponto
 ///
@@ -38,6 +43,6 @@ namespace fold::domain {
 /// raio do cao nem o dela. Empurrar por colisao mataria a fronteira-titulo:
 /// viraria empurrar caixas, e o objeto do controle voltaria a ser o objeto do
 /// jogo.
-void flee(Sheep& sheep, const Dog& dog);
+void flee(Sheep& sheep, Vec2 from, float radius);
 
 } // namespace fold::domain

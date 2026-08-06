@@ -33,6 +33,14 @@ inline constexpr float kSheepFleeSpeed = 70.0f;
 struct Sheep
 {
     Vec2 position = {};
+
+    /// Morta por um lobo. A ovelha continua no vetor, e o passo inteiro a pula.
+    ///
+    /// Um `bool` aqui merece a mesma defesa que o `pocketed` do Cue: ele diz o
+    /// ESTADO de uma coisa so, e nao que TIPO de coisa ela e — e e consultado num
+    /// lugar so, as passadas do `Pasture::step()`. Tira-la do vetor custaria os
+    /// indices, e a contagem do redil precisa saber quantas EXISTIAM.
+    bool alive = true;
 };
 
 } // namespace fold::domain

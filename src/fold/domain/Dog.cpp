@@ -43,4 +43,17 @@ void advance(Dog& dog, const Command& command)
     dog.position += normalized(command.direction) * (speed * kStep);
 }
 
+float hurt(Dog& dog, const float damage)
+{
+    const float taken = damage * (1.0f - dog.defense);
+
+    dog.health -= taken;
+    if (dog.health < 0.0f)
+    {
+        dog.health = 0.0f;
+    }
+
+    return taken;
+}
+
 } // namespace fold::domain

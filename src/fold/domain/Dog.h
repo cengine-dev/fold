@@ -23,6 +23,15 @@ inline constexpr float kStep = 1.0f / 60.0f;
 
 inline constexpr float kMaxStamina = 100.0f;
 
+/// Vida e defesa nascem no degrau 05, e nao antes: o leitor delas e o LOBO, que e
+/// quem morde. Campo que ninguem le e a antecipacao que a casa cobra das libs.
+inline constexpr float kMaxHealth = 100.0f;
+
+/// Teto da defesa. Ela e a FRACAO do dano absorvida, e o teto existe para que
+/// nenhuma pilha de aprimoramentos torne o cao imortal — um jogo cuja corrida
+/// nunca acaba nao tem placar.
+inline constexpr float kMaxDefense = 0.6f;
+
 /// Andar nao cansa; correr, sim. E o unico gasto que existe no jogo.
 inline constexpr float kStaminaDrainPerSecond = 34.0f;   // ~3s de corrida cheia
 inline constexpr float kStaminaRecoverPerSecond = 20.0f; // ~5s para encher
@@ -77,6 +86,11 @@ struct Dog
 {
     Vec2  position = {};
     float stamina = kMaxStamina;
+    float health = kMaxHealth;
+
+    /// Fracao do dano absorvida, de 0 a `kMaxDefense`. E o "couro grosso" da
+    /// lista de aprimoramentos (degrau 07).
+    float defense = 0.0f;
 
     /// Zerou a estamina e ainda nao voltou ao limiar. Ver `kWindedUntil`.
     bool winded = false;
@@ -97,5 +111,16 @@ struct Dog
 
 /// Um passo do cao: gasta ou repoe folego, e anda.
 void advance(Dog& dog, const Command& command);
+
+/// Machuca o cao, descontando a defesa. Devolve o dano que de fato entrou — que e
+/// o que o relatorio do passo carrega, e nao o dano bruto: o jogador precisa ver
+/// o efeito do couro, e nao a intencao do lobo.
+float hurt(Dog& dog, float damage);
+
+/// O cao morreu. E o unico fim de corrida que existe.
+[[nodiscard]] inline bool dead(const Dog& dog)
+{
+    return dog.health <= 0.0f;
+}
 
 } // namespace fold::domain

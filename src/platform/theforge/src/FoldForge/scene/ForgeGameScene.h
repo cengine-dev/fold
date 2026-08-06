@@ -51,4 +51,8 @@ private:
     /// faz os N passos do quadro usarem a mesma direcao — que e a diferenca entre
     /// o cao andar e o cao tremer.
     fold::domain::Command m_command;
+
+    /// Quantas ovelhas os lobos levaram nesta partida. Sai do RELATORIO do passo —
+    /// o unico jeito de saber, e que so pode ser lido uma vez.
+    int m_lost = 0;
 };

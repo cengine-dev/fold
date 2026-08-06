@@ -5,6 +5,7 @@
 
 #include "fold/domain/Obstacle.h"
 #include "fold/domain/Pen.h"
+#include "fold/domain/Wolf.h"
 #include "fold/domain/Pasture.h"
 #include "fold/domain/Presence.h"
 
@@ -16,6 +17,9 @@ using fold::domain::kTreeRadius;
 using fold::domain::Obstacle;
 using fold::domain::Pen;
 using fold::domain::posts;
+using fold::domain::Wolf;
+using fold::domain::kMaxHealth;
+using fold::domain::dead;
 using fold::domain::length;
 using fold::domain::Pasture;
 using fold::domain::Sheep;
@@ -435,4 +439,174 @@ TEST(PastureTest, ASheepPushedThroughTheOPENINGGoesIn)
     run(pasture, Command{{-1.0f, 0.0f}, true}, 240);
 
     EXPECT_TRUE(pasture.allPenned());
+}
+
+// --- o lobo (degrau 05) ---
+
+TEST(PastureTest, AWolfKillsTheSheepItReaches)
+{
+    // A penalidade do jogo, e ela NAO e o fim: perder uma ovelha custa o XP dela.
+    //
+    // A caçada e LENTA de proposito — o lobo (86) so ganha 16 por segundo de uma
+    // ovelha que foge (70), e a diferenca e o tempo que o jogador tem para
+    // reagir. A primeira versao deste teste rodava 300 passos e falhava por isso:
+    // ela media a coisa certa num prazo curto demais.
+    //
+    // E o desfecho tem uma forma: **o lobo nao alcanca a ovelha, ele a ENCURRALA
+    // na cerca.** Ninguem escreveu isso; sai da fuga em linha reta encontrando um
+    // limite.
+    Pasture pasture(Dog{{2000.0f, 200.0f}}, {Sheep{{600.0f, 200.0f}}}, {}, Pen{},
+                    {Wolf{{500.0f, 200.0f}}});
+
+    int lost = 0;
+    for (int i = 0; i < 900; ++i)
+    {
+        lost += pasture.step(Command{}).sheepLost;
+    }
+
+    EXPECT_EQ(lost, 1);
+    EXPECT_FALSE(pasture.sheep(0).alive);
+    EXPECT_EQ(pasture.alive(), 0u);
+}
+
+TEST(PastureTest, ASheepIsOnlyReportedLostONCE)
+{
+    // Ela sai do jogo: o lobo nao a mata de novo a cada quadro em que encosta.
+    Pasture pasture(Dog{{2000.0f, 200.0f}}, {Sheep{{600.0f, 200.0f}}}, {}, Pen{},
+                    {Wolf{{500.0f, 200.0f}}});
+
+    int lost = 0;
+    for (int i = 0; i < 1200; ++i)
+    {
+        lost += pasture.step(Command{}).sheepLost;
+    }
+
+    EXPECT_EQ(lost, 1);
+}
+
+TEST(PastureTest, ADeadSheepDoesNotHOLDThePhase)
+{
+    // **A punicao e economica, e nunca um impasse.** Uma ovelha morta nao esta em
+    // lugar nenhum, e por isso nao segura o "todas no redil" — senao um lobo
+    // sortudo tornaria a fase impossivel de terminar.
+    std::vector<Sheep> flock{Sheep{middleOfThePen()}, Sheep{{900.0f, 400.0f}}};
+    flock[1].alive = false;
+
+    const Pasture pasture(Dog{{600.0f, 200.0f}}, std::move(flock), posts(kPen), kPen);
+
+    EXPECT_TRUE(pasture.allPenned());
+}
+
+TEST(PastureTest, TheWolfBITESTheDogItTouches)
+{
+    Pasture pasture(Dog{{520.0f, 200.0f}}, {}, {}, Pen{}, {Wolf{{500.0f, 200.0f}}});
+
+    float taken = 0.0f;
+    for (int i = 0; i < 60; ++i)
+    {
+        taken += pasture.step(Command{}).damageTaken;
+    }
+
+    EXPECT_GT(taken, 0.0f);
+    EXPECT_LT(pasture.dog().health, kMaxHealth);
+}
+
+TEST(PastureTest, LEATHERReducesWhatGetsThrough)
+{
+    // A defesa e a FRACAO absorvida, e o relatorio carrega o dano que de fato
+    // entrou — nao o bruto. O jogador precisa ver o efeito do couro.
+    Dog thin{{520.0f, 200.0f}};
+    Dog thick{{520.0f, 200.0f}};
+    thick.defense = 0.5f;
+
+    Pasture soft(thin, {}, {}, Pen{}, {Wolf{{500.0f, 200.0f}}});
+    Pasture tough(thick, {}, {}, Pen{}, {Wolf{{500.0f, 200.0f}}});
+
+    float softTaken = 0.0f;
+    float toughTaken = 0.0f;
+    for (int i = 0; i < 60; ++i)
+    {
+        softTaken += soft.step(Command{}).damageTaken;
+        toughTaken += tough.step(Command{}).damageTaken;
+    }
+
+    EXPECT_NEAR(toughTaken, softTaken * 0.5f, softTaken * 0.05f);
+}
+
+TEST(PastureTest, AWolfNeverReachesADogThatKeepsRunning)
+{
+    // A jogada que o desenho compra: chegue perto e o lobo vem atras de VOCE; e
+    // como o cao corre mais que ele (95 contra 78), da para leva-lo embora.
+    //
+    // O preco e a fronteira-titulo cobrando de novo: enquanto voce leva o lobo,
+    // ninguem esta empurrando o rebanho.
+    Pasture pasture(Dog{{300.0f, 200.0f}}, {Sheep{{1100.0f, 400.0f}}}, {}, Pen{},
+                    {Wolf{{260.0f, 200.0f}}});
+
+    float taken = 0.0f;
+    for (int i = 0; i < 200; ++i)
+    {
+        taken += pasture.step(Command{{1.0f, 0.0f}, true}).damageTaken;
+    }
+
+    EXPECT_FLOAT_EQ(taken, 0.0f);
+    EXPECT_TRUE(pasture.sheep(0).alive) << "e o lobo veio atras do cao, e nao da ovelha";
+}
+
+TEST(PastureTest, ADogThatOnlyWALKSCannotEscapeAWolf)
+{
+    // A outra metade: andar (40) e mais lento que o lobo (78). Fugir custa
+    // FOLEGO, e e por isso que o lobo pressiona o mesmo recurso que o pastoreio.
+    Pasture pasture(Dog{{300.0f, 200.0f}}, {}, {}, Pen{}, {Wolf{{260.0f, 200.0f}}});
+
+    float taken = 0.0f;
+    for (int i = 0; i < 200; ++i)
+    {
+        taken += pasture.step(Command{{1.0f, 0.0f}, false}).damageTaken;
+    }
+
+    EXPECT_GT(taken, 0.0f);
+}
+
+TEST(PastureTest, ATreeStopsAWolfToo)
+{
+    // O QUARTO caso do veto ao pathfinding: o lobo anda em linha reta e encalha,
+    // como todo mundo. Nao ha rota, nao ha contorno — e por isso um lobo pode ser
+    // enganado por uma arvore, o que e uma tatica e nao um defeito.
+    Pasture pasture(Dog{{2000.0f, 200.0f}}, {Sheep{{700.0f, 200.0f}}},
+                    {Obstacle{{500.0f, 200.0f}, kTreeRadius}}, Pen{}, {Wolf{{300.0f, 200.0f}}});
+
+    for (int i = 0; i < 300; ++i)
+    {
+        pasture.step(Command{});
+    }
+
+    EXPECT_TRUE(pasture.sheep(0).alive);
+    EXPECT_LT(pasture.wolves()[0].position.x, 500.0f);
+}
+
+TEST(PastureTest, TheDogCanDIE)
+{
+    // O unico fim de corrida que existe.
+    Pasture pasture(Dog{{520.0f, 200.0f}}, {}, {}, Pen{}, {Wolf{{500.0f, 200.0f}}});
+
+    for (int i = 0; i < 600; ++i)
+    {
+        pasture.step(Command{});
+    }
+
+    EXPECT_TRUE(dead(pasture.dog()));
+    EXPECT_FLOAT_EQ(pasture.dog().health, 0.0f);
+}
+
+TEST(PastureTest, ASLEEPINGPastureReportsNothing)
+{
+    // Um passo sem nada acontecendo tem de vir vazio em TODOS os campos — senao a
+    // tela pisca e o som (degrau 12) estala sozinho.
+    Pasture pasture(Dog{{600.0f, 200.0f}}, {Sheep{{900.0f, 300.0f}}}, {}, Pen{});
+
+    const Pasture::Report report = pasture.step(Command{});
+
+    EXPECT_EQ(report.sheepLost, 0);
+    EXPECT_FLOAT_EQ(report.damageTaken, 0.0f);
 }

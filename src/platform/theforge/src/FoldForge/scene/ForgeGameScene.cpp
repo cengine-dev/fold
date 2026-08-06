@@ -10,7 +10,9 @@
 #include "fold/app/GameRouter.h"
 #include "fold/domain/Field.h"
 #include "fold/domain/Obstacle.h"
+#include "fold/domain/Hunt.h"
 #include "fold/domain/Pen.h"
+#include "fold/domain/Wolf.h"
 #include "fold/domain/Presence.h"
 
 #include "ForgeLineUi.h"
@@ -27,7 +29,12 @@ using fold::domain::kFieldHeight;
 using fold::domain::kFieldWidth;
 using fold::domain::kPostRadius;
 using fold::domain::Obstacle;
+using fold::domain::chooseTarget;
+using fold::domain::dead;
+using fold::domain::kMaxHealth;
+using fold::domain::kWolfRadius;
 using fold::domain::Pen;
+using fold::domain::Wolf;
 using fold::domain::posts;
 using fold::domain::Pasture;
 using fold::domain::running;
@@ -97,6 +104,25 @@ void drawBox(float x, float y, float w, float h, uint32_t colorAbgr)
     forgeline::drawPolyline(corners, 4, true, colorAbgr);
 }
 
+/// Uma barra preenchida. O batcher so desenha linha, entao "cheio" sao alguns
+/// riscos horizontais.
+void drawBar(float x, float y, float width, float fraction, uint32_t colorAbgr)
+{
+    drawBox(x, y, width, kStaminaBarHeight, forgeui::color::kFaint);
+
+    const float clamped = fraction < 0.0f ? 0.0f : (fraction > 1.0f ? 1.0f : fraction);
+    const float filled = width * clamped;
+    if (filled <= 2.0f)
+    {
+        return;
+    }
+
+    for (float line = y + 2.0f; line < y + kStaminaBarHeight - 1.0f; line += 2.0f)
+    {
+        forgeline::drawLine({x + 2.0f, line}, {x + filled - 2.0f, line}, colorAbgr);
+    }
+}
+
 [[nodiscard]] std::string fixed0(float value)
 {
     char buffer[32] = {};
@@ -118,6 +144,14 @@ std::vector<Sheep> flock()
         Sheep{{980.0f, 180.0f}},
         Sheep{{760.0f, 420.0f}},
     };
+}
+
+/// Os lobos do andaime: dois, longe do rebanho, para que a ameaca CHEGUE em vez
+/// de ja estar em cima — o jogador precisa ver o lobo se aproximando para
+/// aprender que da para atrai-lo.
+std::vector<Wolf> pack()
+{
+    return {Wolf{{1120.0f, 60.0f}}, Wolf{{1120.0f, 400.0f}}};
 }
 
 /// O REDIL: 150 x 120 no canto esquerdo, com um vao de 60 no lado direito —
@@ -161,8 +195,9 @@ void ForgeGameScene::onEnter()
     Dog dog;
     dog.position = {200.0f, 240.0f};
 
-    m_pasture = Pasture(dog, flock(), scenery(), kPen);
+    m_pasture = Pasture(dog, flock(), scenery(), kPen, pack());
     m_command = Command{};
+    m_lost = 0;
 }
 
 void ForgeGameScene::input()
@@ -203,7 +238,11 @@ void ForgeGameScene::update(cengine::core::Seconds)
     // metodo 0..N vezes por quadro, sempre com o MESMO passo fixo — entao "um
     // update = um passo" ja e a conta certa, e repassar o `dt` daria a esta cena
     // o poder de fura-lo.
-    m_pasture.step(m_command);
+    // O relatorio NASCEU no degrau 05, com o primeiro evento — e e o unico jeito
+    // de saber o que aconteceu. No degrau 12 o som sai deste mesmo ponto de
+    // leitura; hoje ele alimenta o contador de perdas.
+    const Pasture::Report report = m_pasture.step(m_command);
+    m_lost += report.sheepLost;
 }
 
 void ForgeGameScene::draw()
@@ -238,35 +277,60 @@ void ForgeGameScene::draw()
 
     for (const Sheep& sheep : m_pasture.flock())
     {
+        if (!sheep.alive)
+        {
+            continue; // quem morreu sai da cena, e nao vira decoracao
+        }
+
         drawCircle(screenX(sheep.position.x), screenY(sheep.position.y), kSheepRadius * kScale,
                    forgeui::color::kText, 16);
+    }
+
+    for (const Wolf& wolf : m_pasture.wolves())
+    {
+        // A LINHA DA CACADA, do lobo ate a presa. E o que torna a ameaca legivel
+        // ANTES de ser tarde: sem ela o jogador so descobre o alvo quando a
+        // ovelha ja morreu, e a decisao de atrair o lobo chegaria atrasada.
+        const auto prey = chooseTarget(wolf, dog, m_pasture.flock());
+        if (prey.found)
+        {
+            forgeline::drawLine({screenX(wolf.position.x), screenY(wolf.position.y)},
+                                {screenX(prey.position.x), screenY(prey.position.y)},
+                                prey.isDog ? forgeui::color::kAccent : forgeui::color::kTitle);
+        }
+
+        drawCircle(screenX(wolf.position.x), screenY(wolf.position.y), kWolfRadius * kScale,
+                   forgeui::color::kTitle, 14);
     }
 
     drawCircle(screenX(dog.position.x), screenY(dog.position.y), kDogRadius * kScale,
                dog.winded ? forgeui::color::kFaint : forgeui::color::kValue, 20);
 
-    // A barra de FOLEGO. Ela e o preco da corrida, e precisa ser lida sem tirar
-    // os olhos do rebanho — por isso barra, e nao numero.
+    // As DUAS barras: os dois precos do jogo, lidos sem tirar os olhos do
+    // rebanho. Folego a esquerda, vida a direita.
     constexpr float kBarWidth = 260.0f;
-    const float     filled = kBarWidth * (dog.stamina / kMaxStamina);
 
-    drawBox(kFieldX, kStaminaY, kBarWidth, kStaminaBarHeight, forgeui::color::kFaint);
-    if (filled > 1.0f)
-    {
-        // Preenchida com linhas horizontais: o batcher so desenha linha, e um
-        // retangulo cheio sao oito delas.
-        for (float y = kStaminaY + 2.0f; y < kStaminaY + kStaminaBarHeight - 1.0f; y += 2.0f)
-        {
-            forgeline::drawLine({kFieldX + 2.0f, y}, {kFieldX + filled - 2.0f, y},
-                                dog.winded ? forgeui::color::kTitle : forgeui::color::kSuccess);
-        }
-    }
+    drawBar(kFieldX, kStaminaY, kBarWidth, dog.stamina / kMaxStamina,
+            dog.winded ? forgeui::color::kTitle : forgeui::color::kSuccess);
+    drawBar(kFieldX + kBarWidth + 24.0f, kStaminaY, kBarWidth, dog.health / kMaxHealth,
+            forgeui::color::kAccent);
 
     forgeui::drawTextCentered("F O L D", kTitleY, 30.0f, forgeui::color::kTitle);
-    forgeui::drawTextCentered(m_pasture.allPenned() ? "REBANHO NO REDIL"
-                                                    : "degrau 04 — a cerca e o redil",
-                              kVerdictY, 18.0f,
-                              m_pasture.allPenned() ? forgeui::color::kSuccess : forgeui::color::kDim);
+    const char* verdict = "degrau 05 — o lobo";
+    uint32_t    verdictColour = forgeui::color::kDim;
+
+    if (dead(dog))
+    {
+        verdict = "O CAO MORREU — R para recomecar";
+        verdictColour = forgeui::color::kTitle;
+    }
+    else if (m_pasture.allPenned())
+    {
+        verdict = "REBANHO NO REDIL";
+        verdictColour = forgeui::color::kSuccess;
+    }
+
+    forgeui::drawTextCentered(verdict, kVerdictY, 18.0f, verdictColour);
 
     forgeui::drawText(std::string(dog.winded ? "SEM FOLEGO" : "folego") + "  " + fixed0(dog.stamina) + "%" +
                           (running(dog, m_command) ? "     CORRENDO" : ""),
@@ -274,8 +338,10 @@ void ForgeGameScene::draw()
                       dog.winded ? forgeui::color::kTitle : forgeui::color::kText);
 
     forgeui::drawText("no redil: " + std::to_string(m_pasture.penned()) + " de " +
-                          std::to_string(m_pasture.flock().size()),
-                      kFieldX + 320.0f, kReadoutY, 16.0f, forgeui::color::kValue);
+                          std::to_string(m_pasture.alive()) +
+                          (m_lost > 0 ? "     perdidas: " + std::to_string(m_lost) : ""),
+                      kFieldX + 380.0f, kReadoutY, 16.0f,
+                      m_lost > 0 ? forgeui::color::kTitle : forgeui::color::kValue);
 
-    forgeui::drawHints("SETAS andar   ESPACO correr   R repor   ESC voltar ao menu");
+    forgeui::drawHints("SETAS andar   ESPACO correr   R recomecar   ESC voltar ao menu");
 }

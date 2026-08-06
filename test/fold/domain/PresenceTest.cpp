@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "fold/domain/Presence.h"
+#include "fold/domain/Wolf.h"
 
 using fold::domain::Dog;
 using fold::domain::flee;
@@ -15,7 +16,7 @@ TEST(PresenceTest, ASheepFarFromTheDogDoesNotMove)
     Dog   dog{{0.0f, 0.0f}};
     Sheep sheep{{500.0f, 0.0f}};
 
-    flee(sheep, dog);
+    flee(sheep, dog.position, dog.presence);
 
     EXPECT_FLOAT_EQ(sheep.position.x, 500.0f);
     EXPECT_FLOAT_EQ(sheep.position.y, 0.0f);
@@ -29,11 +30,11 @@ TEST(PresenceTest, TheEDGEOfThePresenceIsNotInsideIt)
     Dog   dog{{0.0f, 0.0f}};
     Sheep onTheEdge{{dog.presence, 0.0f}};
 
-    flee(onTheEdge, dog);
+    flee(onTheEdge, dog.position, dog.presence);
     EXPECT_FLOAT_EQ(onTheEdge.position.x, dog.presence);
 
     Sheep justInside{{dog.presence - 0.01f, 0.0f}};
-    flee(justInside, dog);
+    flee(justInside, dog.position, dog.presence);
     EXPECT_GT(justInside.position.x, dog.presence - 0.01f);
 }
 
@@ -43,7 +44,7 @@ TEST(PresenceTest, TheSheepFleesDirectlyAWAYFromTheDog)
     Sheep sheep{{130.0f, 140.0f}}; // 30, 40 -> distancia 50, dentro dos 60
 
     const Vec2 before = sheep.position;
-    flee(sheep, dog);
+    flee(sheep, dog.position, dog.presence);
 
     const Vec2 moved = sheep.position - before;
 
@@ -69,11 +70,31 @@ TEST(PresenceTest, TheSheepFleesAtTheSameSpeedNearOrFar)
     const float closeBefore = close.position.x;
     const float farBefore = almostOut.position.x;
 
-    flee(close, dog);
-    flee(almostOut, dog);
+    flee(close, dog.position, dog.presence);
+    flee(almostOut, dog.position, dog.presence);
 
     EXPECT_NEAR(close.position.x - closeBefore, kSheepFleeSpeed * kStep, 1e-4f);
     EXPECT_NEAR(almostOut.position.x - farBefore, kSheepFleeSpeed * kStep, 1e-4f);
+}
+
+TEST(PresenceTest, TheSameRuleServesTheWolf)
+{
+    // A `flee` recebe um PONTO e um RAIO, e nao um `Dog`: o lobo espanta com o
+    // mesmo mecanismo e outro alcance (`kWolfMenace`, maior que o do cao).
+    //
+    // Uma segunda funcao de fuga com o mesmo corpo seria a duplicacao que este
+    // ecossistema mais persegue — e a generalizacao custou trocar dois
+    // parametros.
+    const Vec2 wolf{0.0f, 0.0f};
+
+    Sheep outOfDogReach{{70.0f, 0.0f}}; // 70 > 60, longe do cao...
+    Sheep sameSheep = outOfDogReach;
+
+    flee(outOfDogReach, wolf, Dog{}.presence);              // ...com alcance de cao, nada
+    flee(sameSheep, wolf, fold::domain::kWolfMenace);       // ...com alcance de lobo, corre
+
+    EXPECT_FLOAT_EQ(outOfDogReach.position.x, 70.0f);
+    EXPECT_GT(sameSheep.position.x, 70.0f);
 }
 
 TEST(PresenceTest, ABiggerPresenceReachesFarther)
@@ -87,8 +108,8 @@ TEST(PresenceTest, ABiggerPresenceReachesFarther)
     Sheep outOfReach{{120.0f, 0.0f}};
     Sheep inReach = outOfReach;
 
-    flee(outOfReach, small);
-    flee(inReach, big);
+    flee(outOfReach, small.position, small.presence);
+    flee(inReach, big.position, big.presence);
 
     EXPECT_FLOAT_EQ(outOfReach.position.x, 120.0f);
     EXPECT_GT(inReach.position.x, 120.0f);
@@ -101,7 +122,7 @@ TEST(PresenceTest, ASheepStandingOnTheDogDoesNotExplode)
     Dog   dog{{50.0f, 50.0f}};
     Sheep sheep{{50.0f, 50.0f}};
 
-    flee(sheep, dog);
+    flee(sheep, dog.position, dog.presence);
 
     EXPECT_FLOAT_EQ(sheep.position.x, 50.0f);
     EXPECT_FLOAT_EQ(sheep.position.y, 50.0f);

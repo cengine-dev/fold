@@ -2,20 +2,19 @@
 
 namespace fold::domain {
 
-void flee(Sheep& sheep, const Dog& dog)
+void flee(Sheep& sheep, const Vec2 from, const float radius)
 {
-    const Vec2  away = sheep.position - dog.position;
+    const Vec2  away = sheep.position - from;
     const float distanceSquared = lengthSquared(away);
 
-    if (distanceSquared >= dog.presence * dog.presence)
+    if (distanceSquared >= radius * radius)
     {
         return; // fora do alcance, ou exatamente na borda dele
     }
 
     if (distanceSquared == 0.0f)
     {
-        return; // em cima do cao: nao ha direcao para fugir, e o jogo nao chega
-                // aqui (o cao nunca encosta na ovelha)
+        return; // em cima dela: nao ha direcao para fugir, e o jogo nao chega aqui
     }
 
     // A raiz so e paga DEPOIS de a ovelha ter decidido que vai correr — o teste

@@ -8,20 +8,41 @@
 #include "fold/domain/Obstacle.h"
 #include "fold/domain/Pen.h"
 #include "fold/domain/Sheep.h"
+#include "fold/domain/Wolf.h"
 
 namespace fold::domain {
 
-/// O pasto: o cao, o rebanho, o que atrapalha os dois, a cerca e o redil.
-///
-/// O que ele ainda NAO tem: o lobo (05).
+/// O pasto: o cao, o rebanho, os lobos, o que atrapalha todos, a cerca e o redil.
 class Pasture
 {
 public:
+    /// O que aconteceu num passo.
+    ///
+    /// **Ele nasce AQUI, no degrau 05**, e nao antes — porque so agora existe um
+    /// evento para relatar. Ate o degrau 04 o `step()` nao devolvia nada, e isso
+    /// era a disciplina de sempre: relatorio sem evento e um campo que ninguem le.
+    ///
+    /// E ele e o UNICO jeito de saber. Um valor de retorno tem um ponto de leitura
+    /// por construcao — ninguem consegue le-lo duas vezes nem esquecer de
+    /// drena-lo, que e a Emenda 2c do ledger da engine na forma mais forte que ela
+    /// pode ter.
+    struct Report
+    {
+        /// Ovelhas mortas NESTE passo. Elas sao a penalidade do jogo — perder uma
+        /// nao encerra a corrida, encerra o XP que ela valia.
+        int sheepLost = 0;
+
+        /// Dano que de fato entrou no cao, ja descontada a defesa. O bruto nao
+        /// interessa a ninguem: o jogador precisa ver o efeito do couro.
+        float damageTaken = 0.0f;
+    };
+
     /// As ESTACAS do redil entram na lista de obstaculos junto com as arvores, e
     /// nada no passo distingue umas das outras. Um redil que precisasse de codigo
     /// proprio para bloquear seria um segundo mecanismo fazendo o trabalho do
     /// primeiro.
-    Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles = {}, Pen pen = {});
+    Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles = {}, Pen pen = {},
+            std::vector<Wolf> wolves = {});
 
     /// Um passo de `kStep`, em CINCO passadas, nesta ordem:
     ///
@@ -29,8 +50,9 @@ public:
     /// 2. o cao e **bloqueado** pelas ovelhas;
     /// 3. o cao e **bloqueado** pelos obstaculos;
     /// 4. as **ovelhas fogem** de onde o cao parou;
-    /// 5. as ovelhas se **separam** entre si, saem dos obstaculos, e por fim
-    ///    ninguem passa da **cerca**.
+    /// 5. as ovelhas se **separam** entre si e saem dos obstaculos;
+    /// 6. os **lobos** cacam, mordem e matam;
+    /// 7. e por fim ninguem passa da **cerca**.
     ///
     /// Nenhuma dessas ordens e de gosto:
     ///
@@ -52,7 +74,7 @@ public:
     ///
     /// Ele nao devolve nada, e isso e proposital: ainda nao ha evento nenhum para
     /// relatar. O relatorio nasce no degrau em que a primeira coisa acontecer.
-    void step(const Command& command);
+    Report step(const Command& command);
 
     [[nodiscard]] const Dog& dog() const { return m_dog; }
     [[nodiscard]] Dog&       dog() { return m_dog; }
@@ -63,10 +85,15 @@ public:
     [[nodiscard]] const Sheep& sheep(std::size_t index) const { return m_flock[index]; }
     [[nodiscard]] Sheep&       sheep(std::size_t index) { return m_flock[index]; }
 
-    [[nodiscard]] const Pen& pen() const { return m_pen; }
+    [[nodiscard]] const Pen&               pen() const { return m_pen; }
+    [[nodiscard]] const std::vector<Wolf>& wolves() const { return m_wolves; }
 
-    /// Quantas ovelhas estao dentro do redil AGORA.
+    /// Quantas ovelhas estao dentro do redil AGORA. Mortas nao contam — elas nao
+    /// estao em lugar nenhum.
     [[nodiscard]] std::size_t penned() const;
+
+    /// Quantas ainda estao vivas.
+    [[nodiscard]] std::size_t alive() const;
 
     /// **A pergunta do GRUPO**, e a razao de este degrau existir.
     ///
@@ -81,6 +108,9 @@ public:
     /// Rebanho vazio responde `true`, e isso nao e caso de canto por acaso:
     /// "todas dentro" e verdade quando nao ha nenhuma, e a alternativa travaria
     /// uma fase sem ovelhas para sempre.
+    ///
+    /// **As mortas nao seguram a fase.** Perder uma ovelha custa o XP dela, e nao
+    /// a possibilidade de terminar — a punicao e economica, e nunca um impasse.
     [[nodiscard]] bool allPenned() const;
 
 private:
@@ -88,6 +118,7 @@ private:
     std::vector<Sheep>    m_flock;
     std::vector<Obstacle> m_obstacles;
     Pen                   m_pen;
+    std::vector<Wolf>     m_wolves;
 };
 
 } // namespace fold::domain
