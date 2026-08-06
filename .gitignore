@@ -1,0 +1,62 @@
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Arvore de build da plataforma (MSBuild).
+#
+# ATENCAO: ancorado na raiz (/out/), nao `*out` — o padrao solto casaria com
+# diretorios do proprio jogo.
+/out/
+
+# VsCode
+*.vs
+*.vscode
+
+# Visual Studio (config local por usuário)
+*.vcxproj.user
+
+# CLion
+*.idea
+
+# Presets de máquina (caminhos de compilador específicos — não versionar)
+CMakeUserPresets.json
+
+# Dados de jogo gerados em runtime
+records.tsv
+fold.save
+
+# Pacotes de distribuição
+dist/
+
+# Arvore de build do CMake (dominio + testes)
+build/
+cmake-build-*/
