@@ -1,14 +1,22 @@
+#include <utility>
+#include <vector>
+
 #include <gtest/gtest.h>
 
+#include "fold/domain/Obstacle.h"
 #include "fold/domain/Pasture.h"
 #include "fold/domain/Presence.h"
 
 using fold::domain::Command;
 using fold::domain::Dog;
 using fold::domain::kSheepFleeSpeed;
+using fold::domain::kSheepRadius;
+using fold::domain::kTreeRadius;
+using fold::domain::Obstacle;
 using fold::domain::length;
 using fold::domain::Pasture;
 using fold::domain::Sheep;
+using fold::domain::Vec2;
 
 namespace {
 
@@ -112,30 +120,28 @@ TEST(PastureTest, RunningKeepsTheSheepInREACH_ItDoesNotPushHarder)
     EXPECT_GT(sprinting.sheep(0).position.x, walking.sheep(0).position.x + 20.0f);
 }
 
-TEST(PastureTest, ADogThatRunsTOOFARSendsTheSheepBACK)
+TEST(PastureTest, TheDogIsBLOCKEDByASheepAndNeverPassesThroughIt)
 {
-    // O outro lado da mesma moeda, e um erro que o jogador vai cometer: o cao
-    // corre mais rapido do que a ovelha foge, entao ele ALCANCA. Passando dela, a
-    // direcao "para longe do cao" inverte, e a ovelha volta por onde veio.
+    // No degrau 02 este teste existia ao contrario: ele DOCUMENTAVA o buraco —
+    // o cao corria mais rapido que a fuga, alcancava a ovelha, ATRAVESSAVA e a
+    // mandava de volta pelo outro lado.
     //
-    // Isso e comportamento, e nao bug — mas ele expoe um buraco que o degrau 03
-    // vai fechar: hoje o cao ATRAVESSA a ovelha, porque nao ha contato entre os
-    // dois. A correcao certa nao e o cao empurrar (isso mataria a
-    // fronteira-titulo): e o cao ser BLOQUEADO por ela. Ser bloqueado nao e
-    // empurrar — e vai reforcar a licao do teste seguinte, porque impede
-    // atravessar o rebanho em linha reta.
+    // O conserto nao foi o cao empurrar (isso mataria a fronteira-titulo): foi o
+    // cao ser BLOQUEADO. Ser bloqueado nao e empurrar — a ovelha continua se
+    // movendo so pela propria decisao de fugir, e o cao apenas nao atravessa.
     Pasture pasture(Dog{{0.0f, 0.0f}}, {Sheep{{30.0f, 0.0f}}});
 
-    // O ponto mais distante acontece no meio do caminho, e nao no fim — medir so
-    // as pontas nao veria a volta.
-    float farthest = pasture.sheep(0).position.x;
-    for (int i = 0; i < 240; ++i)
+    constexpr float kMinimum = 11.0f + kSheepRadius; // raio do cao + da ovelha
+
+    for (int i = 0; i < 600; ++i)
     {
         pasture.step(Command{{1.0f, 0.0f}, true});
-        farthest = pasture.sheep(0).position.x > farthest ? pasture.sheep(0).position.x : farthest;
+        ASSERT_GE(length(pasture.sheep(0).position - pasture.dog().position), kMinimum - 1e-3f)
+            << "o cao entrou dentro da ovelha no passo " << i;
     }
 
-    EXPECT_LT(pasture.sheep(0).position.x, farthest - 10.0f); // voltou, e nao pouco
+    // E a ovelha continua a frente dele, e nao atras.
+    EXPECT_GT(pasture.sheep(0).position.x, pasture.dog().position.x);
 }
 
 TEST(PastureTest, TheFlockHoldsTOGETHERWhenThePressureComesFromFAR)
@@ -159,13 +165,16 @@ TEST(PastureTest, TheFlockHoldsTOGETHERWhenThePressureComesFromFAR)
     //
     // Aqui o teste isola so a geometria: UM passo, o mesmo par de ovelhas, o cao
     // longe e o cao perto.
-    Dog farDog{{50.0f, 150.0f}};  // ~55 de distancia, na beira do alcance
-    Dog closeDog{{50.0f, 110.0f}}; // ~16 de distancia
+    Dog farDog{{50.0f, 150.0f}};   // ~56 de distancia, na beira do alcance
+    Dog closeDog{{50.0f, 115.0f}}; // ~22, o mais perto que ele consegue chegar
 
-    Pasture fromFar(farDog, {Sheep{{44.0f, 95.0f}}, Sheep{{56.0f, 95.0f}}});
-    Pasture fromClose(closeDog, {Sheep{{44.0f, 95.0f}}, Sheep{{56.0f, 95.0f}}});
+    // 20 de distancia entre elas: mais que os 18 do contato, para que a
+    // separacao do degrau 03 nao entre na conta e o teste meca so a GEOMETRIA
+    // DA FUGA, que e o que ele afirma.
+    constexpr float kSpread = 20.0f;
 
-    constexpr float kSpread = 12.0f;
+    Pasture fromFar(farDog, {Sheep{{40.0f, 95.0f}}, Sheep{{60.0f, 95.0f}}});
+    Pasture fromClose(closeDog, {Sheep{{40.0f, 95.0f}}, Sheep{{60.0f, 95.0f}}});
 
     fromFar.step(Command{});
     fromClose.step(Command{});
@@ -195,16 +204,119 @@ TEST(PastureTest, StandingINTHEMIDDLETearsTheFlockApart)
     EXPECT_GT(after, before * 2.0f);
 }
 
-TEST(PastureTest, ASheepOutOfReachIsNotDisturbedByTheOthersFleeing)
+TEST(PastureTest, AFleeingSheepPUSHESTheNeighbourItRunsInto)
 {
-    // Ainda nao ha separacao entre ovelhas (degrau 03): quem esta fora do
-    // alcance do cao nao se mexe, nem que a vizinha passe por cima dela. Este
-    // teste vai MUDAR no degrau 03, e e bom que ele exista para mostrar o que
-    // mudou.
+    // No degrau 02 este teste afirmava o contrario, e dizia que MUDARIA aqui: a
+    // vizinha fora do alcance do cao ficava parada enquanto a outra passava por
+    // cima dela.
+    //
+    // Agora o rebanho TRANSMITE o empurrao, e isso e o que faz um rebanho
+    // parecer um rebanho — sem nenhuma regra de coesao, e so pela geometria de
+    // nao caber duas ovelhas no mesmo lugar.
     Dog     dog{{0.0f, 0.0f}};
-    Pasture pasture(dog, {Sheep{{30.0f, 0.0f}}, Sheep{{400.0f, 0.0f}}});
+    constexpr float kNeighbour = 70.0f; // fora dos 60 de alcance
+    Pasture pasture(dog, {Sheep{{kNeighbour - 2.0f * kSheepRadius - 1.0f, 0.0f}}, Sheep{{kNeighbour, 0.0f}}});
+
+    const float neighbourBefore = pasture.sheep(1).position.x;
+    ASSERT_GT(neighbourBefore - dog.position.x, dog.presence); // fora do alcance
 
     run(pasture, Command{{1.0f, 0.0f}, true}, 60);
 
-    EXPECT_FLOAT_EQ(pasture.sheep(1).position.x, 400.0f);
+    EXPECT_GT(pasture.sheep(1).position.x, neighbourBefore);
+}
+
+TEST(PastureTest, UnderPressureTheFlockPACKSButDoesNotSTACK)
+{
+    // Uma passada por par, e nao em laco ate convergir. Com pressao CONTINUA — o
+    // cao empurrando sem parar — sobra uma sobreposicao residual: a separacao
+    // desfaz um pouco menos do que a fuga refaz.
+    //
+    // Isso nao e um defeito a corrigir com mais iteracoes. **E o que um rebanho
+    // apertado parece**, e o limite importa mais que o zero: elas se comprimem,
+    // e nao se empilham.
+    std::vector<Sheep> flock;
+    for (int i = 0; i < 8; ++i)
+    {
+        flock.push_back(Sheep{{300.0f + static_cast<float>(i) * 2.0f, 300.0f}}); // o pior caso
+    }
+
+    Pasture pasture(Dog{{200.0f, 300.0f}}, std::move(flock));
+    run(pasture, Command{{1.0f, 0.0f}, true}, 240);
+
+    const auto& packed = pasture.flock();
+    for (std::size_t i = 0; i + 1 < packed.size(); ++i)
+    {
+        for (std::size_t j = i + 1; j < packed.size(); ++j)
+        {
+            // Comprimidas, sim; uma dentro da outra, nao.
+            EXPECT_GE(length(packed[j].position - packed[i].position), kSheepRadius)
+                << "as ovelhas " << i << " e " << j << " se empilharam";
+        }
+    }
+}
+
+TEST(PastureTest, WithoutPressureTheFlockSETTLESWithNoOverlapAtAll)
+{
+    // A outra metade: tirada a pressao, a sobreposicao vai a ZERO. E o que
+    // garante que uma passada por par basta — quem faz o servico e o TEMPO.
+    std::vector<Sheep> flock;
+    for (int i = 0; i < 8; ++i)
+    {
+        flock.push_back(Sheep{{300.0f + static_cast<float>(i) * 2.0f, 300.0f}});
+    }
+
+    Pasture pasture(Dog{{200.0f, 300.0f}}, std::move(flock));
+    run(pasture, Command{{1.0f, 0.0f}, true}, 240); // amontoa...
+    run(pasture, Command{}, 600);                   // ...e larga
+
+    const auto& settled = pasture.flock();
+    for (std::size_t i = 0; i + 1 < settled.size(); ++i)
+    {
+        for (std::size_t j = i + 1; j < settled.size(); ++j)
+        {
+            EXPECT_GE(length(settled[j].position - settled[i].position), 2.0f * kSheepRadius - 0.5f)
+                << "as ovelhas " << i << " e " << j << " ficaram sobrepostas";
+        }
+    }
+}
+
+TEST(PastureTest, ATreeBlocksTheDog)
+{
+    Pasture pasture(Dog{{0.0f, 0.0f}}, {}, {Obstacle{{200.0f, 0.0f}, kTreeRadius}});
+
+    run(pasture, Command{{1.0f, 0.0f}, true}, 600);
+
+    // Ele encostou na arvore e parou ali — sem atravessar, e sem empurra-la.
+    EXPECT_NEAR(pasture.dog().position.x, 200.0f - kTreeRadius - 11.0f, 1.0f);
+    EXPECT_FLOAT_EQ(pasture.obstacles()[0].position.x, 200.0f);
+}
+
+TEST(PastureTest, ATreeBlocksASheepToo)
+{
+    // O mesmo mecanismo, outra politica: a ovelha cede sozinha.
+    Pasture pasture(Dog{{0.0f, 0.0f}}, {Sheep{{40.0f, 0.0f}}}, {Obstacle{{200.0f, 0.0f}, kTreeRadius}});
+
+    run(pasture, Command{{1.0f, 0.0f}, true}, 600);
+
+    EXPECT_LE(pasture.sheep(0).position.x, 200.0f - kTreeRadius - kSheepRadius + 1.0f);
+}
+
+TEST(PastureTest, ASheepCorneredAgainstATreeStopsRunning)
+{
+    // O achado do plano virando comportamento: **encalhar e o problema do
+    // JOGADOR, e nao da IA.** A ovelha nao contorna a arvore — ela empurra a
+    // arvore com o nariz e fica.
+    //
+    // O ecossistema vetou pathfinding com contra-evidencia (zelda e delve
+    // recusaram por escrito, no proprio codigo), e este jogo e o TERCEIRO caso a
+    // confirmar o veto — aqui encalhar nao e um defeito, e a coisa que da
+    // habilidade ao jogo: quem quiser aquela ovelha tem de rodear.
+    Pasture pasture(Dog{{0.0f, 0.0f}}, {Sheep{{40.0f, 0.0f}}}, {Obstacle{{200.0f, 0.0f}, kTreeRadius}});
+
+    run(pasture, Command{{1.0f, 0.0f}, true}, 600);
+    const Vec2 stuck = pasture.sheep(0).position;
+
+    run(pasture, Command{{1.0f, 0.0f}, true}, 120);
+
+    EXPECT_NEAR(pasture.sheep(0).position.x, stuck.x, 1.0f);
 }

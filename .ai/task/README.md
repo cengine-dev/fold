@@ -64,8 +64,8 @@ de o consumidor forcar (ADR 0002).
 |---|------|--------|-----------|--------------------------|
 | 01 | [Bootstrap do casco](01-bootstrap-casco.md) | done | Plataforma | o molde do Cue, sem novidade — de proposito |
 | 02 | [Dominio: o cao cansa, a ovelha foge](02-dominio-presenca-estamina.md) | done | Dominio | **presenca** e **estamina** |
-| 03 | [Dominio: rebanho e obstaculos](03-dominio-rebanho-obstaculos.md) | in progress | Dominio | **2a evidencia da 22a**, em dois usos |
-| 04 | Dominio: a cerca e o redil | todo | Dominio | **a pergunta do GRUPO** |
+| 03 | [Dominio: rebanho e obstaculos](03-dominio-rebanho-obstaculos.md) | done | Dominio | **2a evidencia da 22a**, em dois usos |
+| 04 | [Dominio: a cerca e o redil](04-dominio-cerca-redil.md) | in progress | Dominio | **a pergunta do GRUPO** |
 | 05 | Dominio: o lobo | todo | Dominio | a 2a IA; vida e defesa nascem aqui |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
 | 07 | Dominio: XP, nivel e a oferta | todo | Dominio | **progressao entre rodadas** |

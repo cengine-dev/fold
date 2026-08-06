@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "fold/app/GameRouter.h"
+#include "fold/domain/Obstacle.h"
 #include "fold/domain/Presence.h"
 
 #include "ForgeLineUi.h"
@@ -17,7 +18,10 @@ using cengine::input::Key;
 using fold::domain::Command;
 using fold::domain::Dog;
 using fold::domain::kMaxStamina;
+using fold::domain::kRockRadius;
 using fold::domain::kSheepRadius;
+using fold::domain::kTreeRadius;
+using fold::domain::Obstacle;
 using fold::domain::Pasture;
 using fold::domain::running;
 using fold::domain::Sheep;
@@ -96,19 +100,36 @@ void drawBox(float x, float y, float w, float h, uint32_t colorAbgr)
     return buffer;
 }
 
-/// O rebanho do andaime: quatro ovelhas espalhadas de proposito, para que as
-/// duas licoes do degrau aparecam sem preparacao.
-///
-/// Duas ficam PERTO uma da outra (para ver o rebanho andar junto quando o cao
-/// chega de longe, e se rasgar quando ele entra no meio) e duas ficam soltas,
-/// para dar o que recolher.
+/// O rebanho do andaime: sete ovelhas, para que o degrau 03 tenha o que
+/// comprimir. Tres nascem juntas (para ver o rebanho andar como um so, e se
+/// rasgar quando o cao entra no meio) e as outras ficam soltas.
 std::vector<Sheep> flock()
 {
     return {
         Sheep{{620.0f, 200.0f}},
-        Sheep{{660.0f, 214.0f}},
-        Sheep{{840.0f, 330.0f}},
-        Sheep{{420.0f, 360.0f}},
+        Sheep{{648.0f, 214.0f}},
+        Sheep{{624.0f, 232.0f}},
+        Sheep{{860.0f, 330.0f}},
+        Sheep{{400.0f, 380.0f}},
+        Sheep{{980.0f, 180.0f}},
+        Sheep{{760.0f, 420.0f}},
+    };
+}
+
+/// Arvores e pedras do andaime. Elas existem para tres coisas ficarem visiveis:
+/// o cao **bloqueado**, a ovelha **encalhada**, e o rebanho tendo de **rodear**.
+///
+/// A do meio (a arvore em 700,300) esta de proposito no caminho mais obvio entre
+/// o cao e o rebanho.
+std::vector<Obstacle> scenery()
+{
+    return {
+        Obstacle{{700.0f, 300.0f}, kTreeRadius},
+        Obstacle{{520.0f, 180.0f}, kTreeRadius},
+        Obstacle{{900.0f, 430.0f}, kTreeRadius},
+        Obstacle{{330.0f, 250.0f}, kRockRadius},
+        Obstacle{{1050.0f, 300.0f}, kRockRadius},
+        Obstacle{{780.0f, 140.0f}, kRockRadius},
     };
 }
 
@@ -124,7 +145,7 @@ void ForgeGameScene::onEnter()
     Dog dog;
     dog.position = {200.0f, 240.0f};
 
-    m_pasture = Pasture(dog, flock());
+    m_pasture = Pasture(dog, flock(), scenery());
     m_command = Command{};
 }
 
@@ -182,6 +203,14 @@ void ForgeGameScene::draw()
     drawCircle(screenX(dog.position.x), screenY(dog.position.y), dog.presence * kScale,
                running(dog, m_command) ? forgeui::color::kAccent : forgeui::color::kDim, 40);
 
+    // Os obstaculos por BAIXO de todo mundo: eles sao o cenario, e quem se mexe
+    // tem de ler por cima deles.
+    for (const Obstacle& obstacle : m_pasture.obstacles())
+    {
+        drawCircle(screenX(obstacle.position.x), screenY(obstacle.position.y), obstacle.radius * kScale,
+                   forgeui::color::kAccent, obstacle.radius > kRockRadius ? 18 : 12);
+    }
+
     for (const Sheep& sheep : m_pasture.flock())
     {
         drawCircle(screenX(sheep.position.x), screenY(sheep.position.y), kSheepRadius * kScale,
@@ -209,7 +238,7 @@ void ForgeGameScene::draw()
     }
 
     forgeui::drawTextCentered("F O L D", kTitleY, 30.0f, forgeui::color::kTitle);
-    forgeui::drawTextCentered("degrau 02 — o cao cansa, a ovelha foge", kVerdictY, 18.0f,
+    forgeui::drawTextCentered("degrau 03 — o rebanho e os obstaculos", kVerdictY, 18.0f,
                               forgeui::color::kDim);
 
     forgeui::drawText(std::string(dog.winded ? "SEM FOLEGO" : "folego") + "  " + fixed0(dog.stamina) + "%" +
