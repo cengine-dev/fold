@@ -15,6 +15,8 @@ add_executable(fold_tests
     "${CMAKE_CURRENT_SOURCE_DIR}/fold/domain/PresenceTest.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/fold/domain/ContactTest.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/fold/domain/SeparationTest.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/fold/domain/FieldTest.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/fold/domain/PenTest.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/fold/domain/PastureTest.cpp"
 )
 

@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "fold/domain/Field.h"
 #include "fold/domain/Presence.h"
 #include "fold/domain/Separation.h"
 
@@ -14,8 +15,8 @@ inline constexpr float kDogRadius = 11.0f;
 
 } // namespace
 
-Pasture::Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles)
-    : m_dog(dog), m_flock(std::move(sheep)), m_obstacles(std::move(obstacles))
+Pasture::Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles, Pen pen)
+    : m_dog(dog), m_flock(std::move(sheep)), m_obstacles(std::move(obstacles)), m_pen(pen)
 {
 }
 
@@ -60,6 +61,32 @@ void Pasture::step(const Command& command)
             pushOut(sheep.position, kSheepRadius, Circle{obstacle.position, obstacle.radius});
         }
     }
+
+    // 6. E a CERCA por ultimo de tudo: sair do pasto nao e opcao para ninguem,
+    //    nem por um quadro.
+    keepInside(m_dog.position, kDogRadius);
+    for (Sheep& sheep : m_flock)
+    {
+        keepInside(sheep.position, kSheepRadius);
+    }
+}
+
+std::size_t Pasture::penned() const
+{
+    std::size_t count = 0;
+    for (const Sheep& sheep : m_flock)
+    {
+        if (inside(m_pen, sheep.position))
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
+bool Pasture::allPenned() const
+{
+    return penned() == m_flock.size();
 }
 
 } // namespace fold::domain

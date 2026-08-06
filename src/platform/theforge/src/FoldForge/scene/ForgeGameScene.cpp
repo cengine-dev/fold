@@ -8,7 +8,9 @@
 #include <vector>
 
 #include "fold/app/GameRouter.h"
+#include "fold/domain/Field.h"
 #include "fold/domain/Obstacle.h"
+#include "fold/domain/Pen.h"
 #include "fold/domain/Presence.h"
 
 #include "ForgeLineUi.h"
@@ -21,7 +23,12 @@ using fold::domain::kMaxStamina;
 using fold::domain::kRockRadius;
 using fold::domain::kSheepRadius;
 using fold::domain::kTreeRadius;
+using fold::domain::kFieldHeight;
+using fold::domain::kFieldWidth;
+using fold::domain::kPostRadius;
 using fold::domain::Obstacle;
+using fold::domain::Pen;
+using fold::domain::posts;
 using fold::domain::Pasture;
 using fold::domain::running;
 using fold::domain::Sheep;
@@ -46,14 +53,11 @@ constexpr float kReadoutY = 622.0f;
 /// escolher um numero sem ninguem para le-lo.
 constexpr float kScale = 1.0f;
 
-/// O pasto do andaime: o pedaco que a tela mostra. Nao e do dominio, e nao pode
-/// ser — no degrau 02 nao existe cerca, e nada nas regras consulta uma borda. As
-/// dimensoes sobem para `fold::domain` no degrau 04, quando passarem a decidir
-/// alguma coisa.
+/// Onde o pasto aparece na janela. O TAMANHO dele subiu para `fold::domain` no
+/// degrau 04, porque passou a decidir uma regra (ninguem sai) — a tela le de la e
+/// so escolhe onde desenhar.
 constexpr float kFieldX = 40.0f;
 constexpr float kFieldY = 110.0f;
-constexpr float kFieldWidth = 1200.0f;
-constexpr float kFieldHeight = 460.0f;
 
 constexpr float kDogRadius = 11.0f;
 
@@ -116,6 +120,10 @@ std::vector<Sheep> flock()
     };
 }
 
+/// O REDIL: 150 x 120 no canto esquerdo, com um vao de 60 no lado direito —
+/// virado para o campo, que e de onde o rebanho vem.
+constexpr Pen kPen{{80.0f, 170.0f}, {230.0f, 290.0f}, 200.0f, 260.0f};
+
 /// Arvores e pedras do andaime. Elas existem para tres coisas ficarem visiveis:
 /// o cao **bloqueado**, a ovelha **encalhada**, e o rebanho tendo de **rodear**.
 ///
@@ -123,7 +131,12 @@ std::vector<Sheep> flock()
 /// o cao e o rebanho.
 std::vector<Obstacle> scenery()
 {
-    return {
+    // As ESTACAS do redil entram na MESMA lista das arvores, e nada no passo
+    // distingue umas das outras. Um redil que precisasse de codigo proprio para
+    // bloquear seria um segundo mecanismo fazendo o trabalho do primeiro.
+    std::vector<Obstacle> all = posts(kPen);
+
+    const std::vector<Obstacle> trees = {
         Obstacle{{700.0f, 300.0f}, kTreeRadius},
         Obstacle{{520.0f, 180.0f}, kTreeRadius},
         Obstacle{{900.0f, 430.0f}, kTreeRadius},
@@ -131,6 +144,9 @@ std::vector<Obstacle> scenery()
         Obstacle{{1050.0f, 300.0f}, kRockRadius},
         Obstacle{{780.0f, 140.0f}, kRockRadius},
     };
+
+    all.insert(all.end(), trees.begin(), trees.end());
+    return all;
 }
 
 } // namespace
@@ -145,7 +161,7 @@ void ForgeGameScene::onEnter()
     Dog dog;
     dog.position = {200.0f, 240.0f};
 
-    m_pasture = Pasture(dog, flock(), scenery());
+    m_pasture = Pasture(dog, flock(), scenery(), kPen);
     m_command = Command{};
 }
 
@@ -194,7 +210,14 @@ void ForgeGameScene::draw()
 {
     // GEOMETRIA primeiro, texto depois: o `drawText` da flush nos lotes pendentes
     // antes de gravar qualquer glifo, entao todo o texto desta cena fica no fim.
-    drawBox(kFieldX, kFieldY, kFieldWidth, kFieldHeight, forgeui::color::kFaint);
+    drawBox(kFieldX, kFieldY, kFieldWidth * kScale, kFieldHeight * kScale, forgeui::color::kFaint);
+
+    // O retangulo do redil — a area que CONTA. Ele e desenhado por dentro das
+    // estacas de proposito: e a resposta de `inside()`, e nao a parede.
+    const Pen& pen = m_pasture.pen();
+    drawBox(screenX(pen.min.x), screenY(pen.min.y), (pen.max.x - pen.min.x) * kScale,
+            (pen.max.y - pen.min.y) * kScale,
+            m_pasture.allPenned() ? forgeui::color::kSuccess : forgeui::color::kDim);
 
     const Dog& dog = m_pasture.dog();
 
@@ -207,8 +230,10 @@ void ForgeGameScene::draw()
     // tem de ler por cima deles.
     for (const Obstacle& obstacle : m_pasture.obstacles())
     {
+        const bool post = obstacle.radius <= kPostRadius;
         drawCircle(screenX(obstacle.position.x), screenY(obstacle.position.y), obstacle.radius * kScale,
-                   forgeui::color::kAccent, obstacle.radius > kRockRadius ? 18 : 12);
+                   post ? forgeui::color::kValue : forgeui::color::kAccent,
+                   post ? 8 : (obstacle.radius > kRockRadius ? 18 : 12));
     }
 
     for (const Sheep& sheep : m_pasture.flock())
@@ -238,13 +263,19 @@ void ForgeGameScene::draw()
     }
 
     forgeui::drawTextCentered("F O L D", kTitleY, 30.0f, forgeui::color::kTitle);
-    forgeui::drawTextCentered("degrau 03 — o rebanho e os obstaculos", kVerdictY, 18.0f,
-                              forgeui::color::kDim);
+    forgeui::drawTextCentered(m_pasture.allPenned() ? "REBANHO NO REDIL"
+                                                    : "degrau 04 — a cerca e o redil",
+                              kVerdictY, 18.0f,
+                              m_pasture.allPenned() ? forgeui::color::kSuccess : forgeui::color::kDim);
 
     forgeui::drawText(std::string(dog.winded ? "SEM FOLEGO" : "folego") + "  " + fixed0(dog.stamina) + "%" +
                           (running(dog, m_command) ? "     CORRENDO" : ""),
                       kFieldX, kReadoutY, 16.0f,
                       dog.winded ? forgeui::color::kTitle : forgeui::color::kText);
+
+    forgeui::drawText("no redil: " + std::to_string(m_pasture.penned()) + " de " +
+                          std::to_string(m_pasture.flock().size()),
+                      kFieldX + 320.0f, kReadoutY, 16.0f, forgeui::color::kValue);
 
     forgeui::drawHints("SETAS andar   ESPACO correr   R repor   ESC voltar ao menu");
 }
