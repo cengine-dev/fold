@@ -1,6 +1,6 @@
 # 05d - A direcao e uma escolha, e nao o residuo de um empurrao
 
-- **Status:** in progress
+- **Status:** done
 - **Prioridade:** alta - pedido do dono, e ele achou o defeito.
 - **Categoria:** Dominio
 - **Depende de:** task 05c (o cerebro).
@@ -132,5 +132,6 @@ construiu**: com ela ligada, os dois testes caem de proposito.
 - [x] O `graze()` morreu; o pasto aplica duas linhas, sem ramo.
 - [x] Suite verde (113).
 - [x] Dois executaveis construidos para o dono comparar.
-- [ ] **Decisao do dono:** a arvore entra na percepcao?
+- [x] **Decisao do dono:** SIM — e a task 05e a resolveu ESTRUTURALMENTE,
+      com `Solid` na percepcao, em vez de por uma linha ligada a mao.
 - [ ] **Validar jogando.**

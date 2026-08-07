@@ -1,6 +1,6 @@
 # 05e - O vocabulario da percepcao
 
-- **Status:** in progress
+- **Status:** done
 - **Prioridade:** alta - correcao de rota, decidida pelo dono.
 - **Categoria:** Dominio
 - **Depende de:** task 05d.
@@ -141,5 +141,5 @@ bastante para raspar.
 - [x] `Kin` NAO entrou.
 - [x] Suite verde (123).
 - [x] Build MSBuild verde (Release|x64).
-- [ ] **Validar jogando:** o rebanho responde igual ao de sempre, e nenhuma ovelha
+- [x] **Validar jogando:** o rebanho responde igual ao de sempre, e nenhuma ovelha
       trava contra tronco, pedra ou cerca.
