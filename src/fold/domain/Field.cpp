@@ -24,11 +24,4 @@ Vec2 heldInside(Vec2 position, const float radius, const Fence& fence)
     return position;
 }
 
-void keepInside(Vec2& position, const float radius)
-{
-    // UMA conta, dois chamadores. O cerebro pergunta antes de andar, o passo 7
-    // garante depois — e os dois nao podem discordar sobre onde a cerca esta.
-    position = heldInside(position, radius, kFence);
-}
-
 } // namespace fold::domain

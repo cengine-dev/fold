@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fold/domain/Vec2.h"
+#include "fold/domain/Sheep.h"
 
 namespace fold::domain {
 
@@ -69,7 +69,9 @@ inline constexpr int kDogRank = 0;
 /// esta com a mao no teclado.
 inline constexpr int kDogAttempts = 3;
 
-inline constexpr float kDogYieldsToSheep = 1.0f;
+// (Aqui morou um `kDogYieldsToSheep = 1.0f`. Ele era o argumento de uma funcao
+// generica de colisao; virou a frase do `giveWay()`, la embaixo — nao ha fracao
+// para calibrar quando nao ha negociacao.)
 
 // E nao ha mais um `kDogYieldsToSolid`: ele morreu no degrau 05h-b, junto com a
 // passada que o lia. O cao agora DESVIA do solido em vez de ser expulso dele —
@@ -179,6 +181,44 @@ struct Dog
 /// duas teclas somadas tem comprimento 1,41, e sem isto a diagonal andaria 41%
 /// mais rapido — o bug mais antigo dos jogos de oito direcoes.
 [[nodiscard]] Vec2 stride(Dog& dog, const Command& command);
+
+/// Ele SAI DA FRENTE de quem andou para cima dele.
+///
+/// # A outra metade de "o cao nunca move nada"
+///
+/// O `stride()` so o protege enquanto ELE se move. Uma ovelha fugindo que chega
+/// num cao parado nao tem obrigacao nenhuma de desviar — ele nao e solido para
+/// ela, e **essa ausencia e a fronteira-titulo do jogo**. Entao quem sai da frente
+/// e ele, sempre.
+///
+/// # Por que isto mora aqui, e nao num arquivo de colisao
+///
+/// Ate o degrau 05h-c era uma chamada a `nudgeOut()` dentro do `Pasture`, com um
+/// `kDogYieldsToSheep = 1.0f` como argumento. O dono viu o problema:
+///
+/// > "isso deveria ser um conflito resolvido entre a ovelha e o dog e nao um
+/// > agente externo resolvendo (…) o Separation nao deveria existir por definicao"
+///
+/// Ele estava certo sobre o ENDERECO. A regra e do cao — *eu cedo, sempre e
+/// inteiro* —, e nao de um modulo de colisao que serve a todos. O `Separation.h`
+/// deixou de existir, e o que era o `share` virou esta frase.
+///
+/// O `Pasture` continua CHAMANDO, e isso nao e o mesmo que decidir: alguem tem de
+/// sequenciar, e sequenciar e a unica coisa que so ele pode fazer.
+///
+/// Ela recebe UMA ovelha, e nao a percepcao dele: a percepcao e para escolher para
+/// onde ir, e isto nao e escolha nenhuma. E tambem e o que evita o ciclo de
+/// include — a `Perception.h` precisa conhecer o cao, entao o cao nao pode
+/// depender dela.
+///
+/// # E por que nao e a ovelha que resolve
+///
+/// Porque duas entidades mutaveis negociando o mesmo conflito precisam ou de um
+/// arbitro ou de que uma delas seja autoritativa — este projeto ja pisou nisso
+/// duas vezes (ver o degrau 05c: *tres decisoes aplicadas em sequencia nao sao uma
+/// decisao*). Aqui uma delas E autoritativa, e e a ovelha. O cao nao negocia:
+/// ele cede.
+void giveWay(Dog& dog, const Sheep& sheep);
 
 /// Machuca o cao, descontando a defesa. Devolve o dano que de fato entrou — que e
 /// o que o relatorio do passo carrega, e nao o dano bruto: o jogador precisa ver

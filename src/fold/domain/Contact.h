@@ -32,11 +32,23 @@ struct Circle
 /// # O que ele NAO faz, e por que isso importa
 ///
 /// Ele nao move ninguem, nao escolhe quem cede, nao decide o que o contato
-/// significa. Isso e politica, e mora no `Separation.h` — onde duas ovelhas
-/// dividem o empurrao pela metade, e uma ovelha contra uma arvore cede sozinha.
+/// significa. Isso e POLITICA, e ela mora com quem a tem.
 ///
-/// **O mesmo mecanismo, tres politicas diferentes, no mesmo jogo.** E o que
-/// prova que o corte esta no lugar certo.
+/// **O mesmo mecanismo, tres leitores diferentes, no mesmo jogo** — e e o que
+/// prova que o corte esta no lugar certo:
+///
+/// | quem le | para que |
+/// |---|---|
+/// | `Avoidance` | de que lado esta a saida, ANTES de dar o passo |
+/// | `Dog::giveWay` | quanto o cao precisa andar para sair de dentro de uma ovelha |
+/// | `Pasture` | a mordida do lobo encostou? |
+///
+/// Ate o degrau 05h-c havia um quarto leitor, um `Separation.h` que servia a
+/// todos com um `share` para calibrar. Ele morreu quando cada bicho passou a
+/// DECIDIR sabendo o que ha no caminho: quem decide bem nao precisa ser
+/// corrigido, e o unico que ainda precisa e o cao — porque quem o dirige e o
+/// jogador, e nao da para pedir ao jogador que evite a arvore antes de encostar
+/// nela.
 struct Contact
 {
     bool touching = false;

@@ -5,7 +5,8 @@
 #include "fold/domain/Sheep.h"
 
 using fold::domain::kDogRadius;
-using fold::domain::keepInside;
+using fold::domain::heldInside;
+using fold::domain::kFence;
 using fold::domain::kFieldHeight;
 using fold::domain::kFieldWidth;
 using fold::domain::kSheepRadius;
@@ -15,7 +16,7 @@ TEST(FieldTest, SomethingInsideIsNotMoved)
 {
     Vec2 position{600.0f, 200.0f};
 
-    keepInside(position, kSheepRadius);
+    position = heldInside(position, kSheepRadius, kFence);
 
     EXPECT_FLOAT_EQ(position.x, 600.0f);
     EXPECT_FLOAT_EQ(position.y, 200.0f);
@@ -28,10 +29,10 @@ TEST(FieldTest, EachFenceHoldsItsOwnSide)
     Vec2 top{600.0f, -500.0f};
     Vec2 bottom{600.0f, 5000.0f};
 
-    keepInside(left, kSheepRadius);
-    keepInside(right, kSheepRadius);
-    keepInside(top, kSheepRadius);
-    keepInside(bottom, kSheepRadius);
+    left = heldInside(left, kSheepRadius, kFence);
+    right = heldInside(right, kSheepRadius, kFence);
+    top = heldInside(top, kSheepRadius, kFence);
+    bottom = heldInside(bottom, kSheepRadius, kFence);
 
     EXPECT_FLOAT_EQ(left.x, kSheepRadius);
     EXPECT_FLOAT_EQ(right.x, kFieldWidth - kSheepRadius);
@@ -49,9 +50,9 @@ TEST(FieldTest, TheCornerIsTwoFencesAndTheOrderDoesNotMatter)
     Vec2 onlyX{-100.0f, 200.0f};
     Vec2 onlyY{600.0f, -100.0f};
 
-    keepInside(together, kSheepRadius);
-    keepInside(onlyX, kSheepRadius);
-    keepInside(onlyY, kSheepRadius);
+    together = heldInside(together, kSheepRadius, kFence);
+    onlyX = heldInside(onlyX, kSheepRadius, kFence);
+    onlyY = heldInside(onlyY, kSheepRadius, kFence);
 
     EXPECT_FLOAT_EQ(together.x, onlyX.x);
     EXPECT_FLOAT_EQ(together.y, onlyY.y);
@@ -63,10 +64,10 @@ TEST(FieldTest, TheFenceHOLDS_ItDoesNotBounce)
     // PARA — e usar isso a favor e a primeira tatica que o jogo ensina.
     Vec2 position{-500.0f, 200.0f};
 
-    keepInside(position, kSheepRadius);
+    position = heldInside(position, kSheepRadius, kFence);
     const float first = position.x;
 
-    keepInside(position, kSheepRadius);
+    position = heldInside(position, kSheepRadius, kFence);
 
     EXPECT_FLOAT_EQ(position.x, first);
 }
@@ -76,8 +77,8 @@ TEST(FieldTest, ABiggerBodyStopsFartherFromTheFence)
     Vec2 sheep{-500.0f, 200.0f};
     Vec2 dog{-500.0f, 200.0f};
 
-    keepInside(sheep, kSheepRadius);
-    keepInside(dog, kDogRadius);
+    sheep = heldInside(sheep, kSheepRadius, kFence);
+    dog = heldInside(dog, kDogRadius, kFence);
 
     EXPECT_LT(sheep.x, dog.x);
 }

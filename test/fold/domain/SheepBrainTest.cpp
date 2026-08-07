@@ -47,8 +47,8 @@ namespace {
     return {things.data(), things.size(), &kFence};
 }
 
-/// Encostada na cerca de baixo: mais um passo para la e o `keepInside()` a
-/// grampeia. E a posicao em que o jogador PRENSA o rebanho de proposito.
+/// Encostada na cerca de baixo: mais um passo para la e ela sairia do pasto. E
+/// a posicao em que o jogador PRENSA o rebanho de proposito.
 constexpr float kAgainstTheBottomFence = kSheepRadius + 0.5f;
 
 constexpr float kStride = kSheepFleeSpeed * kStep;

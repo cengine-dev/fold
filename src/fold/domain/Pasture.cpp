@@ -8,7 +8,6 @@
 #include "fold/domain/DogSight.h"
 #include "fold/domain/Field.h"
 #include "fold/domain/Graze.h"
-#include "fold/domain/Separation.h"
 #include "fold/domain/SheepBrain.h"
 #include "fold/domain/SheepSight.h"
 #include "fold/domain/WolfBrain.h"
@@ -53,7 +52,7 @@ Pasture::Report Pasture::step(const Command& command)
                              Perception{m_seen.data(), m_seen.size(), world.fence}, std::nullopt,
                              kDogAttempts);
 
-    // 4. AS OVELHAS DECIDEM.
+    // 2. AS OVELHAS DECIDEM.
     //
     //    O mundo e montado UMA vez por passo e nao tem dono nem opiniao: ele e a
     //    lista crua do que existe. Cada ovelha tira dali o pedaco que ENXERGA,
@@ -83,13 +82,13 @@ Pasture::Report Pasture::step(const Command& command)
         sheep.wander = decision.wander;
     }
 
-    // 5. E O CAO CEDE A QUEM ANDOU PARA CIMA DELE.
+    // 3. E O CAO CEDE A QUEM ANDOU PARA CIMA DELE.
     //
     //    Sao duas situacoes diferentes, e o degrau 05h-b quase as apagou juntas:
     //
     //    | | quem cede |
     //    |---|---|
-    //    | o cao anda contra a ovelha | **ele desvia**, no passo 1 |
+    //    | o cao anda contra a ovelha | **ele desvia**, na passada 1 |
     //    | a ovelha anda contra o cao parado | **ele cede**, aqui |
     //
     //    O desvio do passo 1 so protege enquanto ELE se move. Uma ovelha fugindo
@@ -108,32 +107,11 @@ Pasture::Report Pasture::step(const Command& command)
     {
         if (sheep.alive)
         {
-            m_dog.position += nudgeOut(m_dog.position, kDogRadius,
-                                       Circle{sheep.position, kSheepRadius}, kDogYieldsToSheep);
+            giveWay(m_dog, sheep);
         }
     }
 
-    // 5. NAO EXISTE MAIS.
-    //
-    //    Aqui moravam duas passadas: a separacao entre ovelhas (metade cada) e a
-    //    correcao que as tirava das arvores depois. As duas morreram no degrau
-    //    05h, e a razao e a mesma: **a ovelha passou a evitar a vizinha**, e com
-    //    isso deixou de existir qualquer coisa no passo que a mova sem ela ter
-    //    escolhido.
-    //
-    //    A separacao era a ultima. Enquanto ela existia, a correcao contra as
-    //    arvores tinha de existir junto — duas ovelhas se acomodando podiam
-    //    empurrar uma para dentro de um tronco. Sem uma, a outra nao tem o que
-    //    consertar.
-    //
-    //    O que garantia isto agora e uma AFIRMACAO, e nao um empurrao:
-    //    `NOBODYEverEndsAStepInsideAnything`. Se o evitar tiver um buraco, e um
-    //    teste que aponta para ele.
-    //
-    //    (O cao continua sendo corrigido nas passadas 2 e 3, e vai continuar para
-    //    sempre: ele nao tem cerebro. Quem o dirige e o jogador.)
-
-    // 6. OS LOBOS. Eles vem DEPOIS de todo mundo ter se acomodado, e por isso
+    // 4. OS LOBOS. Eles vem DEPOIS de todo mundo ter se acomodado, e por isso
     //    cacam o mundo como ele ficou — a mesma razao de o cao andar antes das
     //    ovelhas: perseguir a posicao do quadro anterior seria perseguir um
     //    fantasma.
@@ -183,17 +161,6 @@ Pasture::Report Pasture::step(const Command& command)
                 sheep.alive = false;
                 ++report.sheepLost;
             }
-        }
-    }
-
-    // 7. E a CERCA por ultimo de tudo: sair do pasto nao e opcao para ninguem,
-    //    nem por um quadro.
-    keepInside(m_dog.position, kDogRadius);
-    for (Sheep& sheep : m_flock)
-    {
-        if (sheep.alive)
-        {
-            keepInside(sheep.position, kSheepRadius);
         }
     }
 

@@ -84,43 +84,44 @@ public:
     Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles = {}, Pen pen = {},
             std::vector<Wolf> wolves = {});
 
-    /// Um passo de `kStep`, em SETE passadas, nesta ordem:
+    /// Um passo de `kStep`, em QUATRO passadas, nesta ordem:
     ///
-    /// 1. o **cao anda**;
-    /// 2. o cao e **bloqueado** pelas ovelhas;
-    /// 3. o cao e **bloqueado** pelos obstaculos;
-    /// 4. as **ovelhas fogem** de onde o cao parou;
-    /// 5. as ovelhas se **separam** entre si e saem dos obstaculos;
-    /// 6. os **lobos** cacam, mordem e matam;
-    /// 7. e por fim ninguem passa da **cerca**.
+    /// 1. o **cao anda** — desviando do que ele nao atravessa;
+    /// 2. cada **ovelha decide**;
+    /// 3. o cao **cede** a quem andou para cima dele;
+    /// 4. os **lobos** decidem, mordem e matam.
     ///
-    /// Nenhuma dessas ordens e de gosto:
+    /// # Eram SETE, e as tres que sumiram eram correcoes
+    ///
+    /// Sumiram a separacao entre ovelhas, o empurrao que as tirava das arvores e o
+    /// grampeamento da cerca. Nenhuma foi substituida: **cada bicho passou a
+    /// decidir sabendo o que ha no caminho**, e quem decide bem nao precisa ser
+    /// corrigido. Medido em 3600 passos com o cao empurrando contra a cerca o
+    /// tempo todo, as tres davam ZERO disparos.
+    ///
+    /// O que elas garantiam virou uma AFIRMACAO: `NOBODYEverEndsAStepInsideAnything`
+    /// cobre solidos, vizinhas e a cerca. Se um dia alguem sair do pasto, e um
+    /// teste que aponta para o buraco.
+    ///
+    /// # A ordem que sobrou continua nao sendo de gosto
     ///
     /// - **o cao antes das ovelhas**, senao elas estariam fugindo da posicao do
     ///   quadro anterior — e num jogo cuja mecanica inteira e "onde eu estou",
     ///   reagir ao lugar errado por um quadro e a diferenca entre a regra ser
     ///   legivel e ser aproximada;
-    /// - **os obstaculos por ULTIMO**, dos dois lados. Eles sao a restricao dura:
-    ///   a separacao entre ovelhas pode empurrar uma para dentro de uma arvore, e
-    ///   e a passada dos obstaculos que garante que ninguem termina o passo
-    ///   dentro de uma. E a mesma razao que punha as tabelas por ultimo no Cue;
-    /// - **a CERCA depois de tudo**, porque ela e a restricao mais dura de todas:
-    ///   sair do pasto nao e uma opcao para ninguem, nem por um quadro.
+    /// - **o cao cede DEPOIS delas**, para ceder a onde elas estao agora;
+    /// - **os lobos por ultimo**, cacando o mundo como ele ficou — perseguir a
+    ///   posicao do quadro anterior seria perseguir um fantasma.
     ///
-    /// Uma passada por par, e nao em laco ate convergir: um amontoado pode
-    /// terminar o passo ainda sobreposto, e o passo seguinte continua o servico.
-    /// Isso funciona porque a separacao mexe em POSICAO, e nunca em velocidade —
-    /// ela nao acorda ninguem.
+    /// # A unica correcao que sobrou, e por que ela fica
     ///
-    /// # Nenhuma passada escreve pelas costas de outra
+    /// A passada 3. Ela existe porque o cao **nao tem cerebro**: quem decide e o
+    /// jogador, e uma ovelha fugindo que chega num cao parado nao tem obrigacao de
+    /// desviar dele — ele nao e solido para ela, e essa ausencia e a
+    /// fronteira-titulo do jogo.
     ///
-    /// As correcoes de sobreposicao DEVOLVEM o deslocamento (`nudgeOut`), e quem o
-    /// aplica e este arquivo, a vista. Ate o degrau 05d elas escreviam direto na
-    /// posicao recebida, e a posicao de uma ovelha tinha quatro escritores num
-    /// unico passo — a decisao dela, a vizinha, a arvore e a cerca —, nenhum
-    /// sabendo dos outros. Valia o que sobrasse da ultima escrita, e foi assim que
-    /// a correcao contra as arvores acabou dirigindo o rebanho sem que ninguem
-    /// tivesse decidido isso.
+    /// E a regra nao mora aqui: mora no `Dog.h`, como `giveWay()`. Este arquivo
+    /// so escolhe QUANDO ela acontece.
     Report step(const Command& command);
 
     [[nodiscard]] const Dog& dog() const { return m_dog; }

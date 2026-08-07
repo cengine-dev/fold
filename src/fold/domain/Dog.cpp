@@ -1,6 +1,24 @@
 #include "fold/domain/Dog.h"
 
+#include "fold/domain/Contact.h"
+
 namespace fold::domain {
+
+void giveWay(Dog& dog, const Sheep& sheep)
+{
+    // A ordem dos argumentos importa: a normal aponta de `a` para `b`, e aqui
+    // queremos o deslocamento para LONGE dela — entao a ovelha e `a`.
+    const Contact hit = contact(Circle{sheep.position, kSheepRadius}, Circle{dog.position, kDogRadius});
+    if (!hit.touching)
+    {
+        return; // ninguem encostou: nao ha o que ceder
+    }
+
+    // INTEIRO. Nao ha fracao para calibrar, porque nao ha negociacao: ela nao cede
+    // nada, e ele sai de dentro dela por completo. Ate o degrau 05h-c isto era um
+    // `share = 1.0f` passado a uma funcao generica; virou a propria frase.
+    dog.position += hit.normal * hit.depth;
+}
 
 bool running(const Dog& dog, const Command& command)
 {

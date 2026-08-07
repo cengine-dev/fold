@@ -5,6 +5,9 @@
 using fold::domain::stride;
 using fold::domain::Command;
 using fold::domain::Dog;
+using fold::domain::kDogRadius;
+using fold::domain::kSheepRadius;
+using fold::domain::Sheep;
 using fold::domain::kMaxStamina;
 using fold::domain::kRunSpeed;
 using fold::domain::kStep;
@@ -216,4 +219,45 @@ TEST(DogTest, HoldingRunProducesADutyCycle)
 
     // ...mas com um terco do folego, e nao com o tanque cheio.
     EXPECT_LT(dog.stamina, kMaxStamina * 0.5f);
+}
+
+// --- portados do `SeparationTest`, que morreu com o `Separation.h` ---
+//
+// O modulo generico de colisao deixou de existir no degrau 05h-c: nao havia mais
+// quem o chamasse alem desta regra, e ela e do CAO. As afirmacoes que sobreviveram
+// sao as que falavam dela.
+
+TEST(DogTest, ASheepFarAwayDoesNotMoveHim)
+{
+    Dog dog{{500.0f, 300.0f}};
+    fold::domain::giveWay(dog, Sheep{{900.0f, 300.0f}});
+
+    EXPECT_FLOAT_EQ(dog.position.x, 500.0f);
+    EXPECT_FLOAT_EQ(dog.position.y, 300.0f);
+}
+
+TEST(DogTest, HeYieldsWHOLE_AndTheSheepNeverMoves)
+{
+    // A fronteira-titulo do jogo, e agora ela e uma frase de UM arquivo em vez de
+    // um argumento passado a uma funcao generica: o cao move o rebanho pela
+    // presenca e NUNCA pelo contato.
+    const Sheep sheep{{500.0f, 300.0f}};
+    Dog         dog{{500.0f + kSheepRadius, 300.0f}}; // bem dentro dela
+
+    fold::domain::giveWay(dog, sheep);
+
+    EXPECT_FLOAT_EQ(sheep.position.x, 500.0f); // ela nao andou um milimetro
+    EXPECT_GT(dog.position.x, 500.0f + kSheepRadius);
+}
+
+TEST(DogTest, HeStopsEXACTLYTouching_AndNoFarther)
+{
+    // O vetor MINIMO: tira de dentro e para. Um pingo a mais seria uma folga
+    // inventada, e ela apareceria como o cao "pulando" para longe da ovelha.
+    const Sheep sheep{{500.0f, 300.0f}};
+    Dog         dog{{503.0f, 304.0f}};
+
+    fold::domain::giveWay(dog, sheep);
+
+    EXPECT_NEAR(fold::domain::length(dog.position - sheep.position), kDogRadius + kSheepRadius, 1e-4f);
 }

@@ -67,8 +67,9 @@ struct Blocked
     Blocked blocked;
 
     // A CERCA, eixo a eixo. As normais dela SAO os eixos — nao ha o que medir em
-    // `from`. Perguntar ao `heldInside()`, a mesma conta do `keepInside()`, e o
-    // que garante que ninguem discorde sobre onde a cerca esta.
+    // `from`. O `heldInside()` nao move ninguem — so responde "onde isto
+    // pararia?" —, e desde o degrau 05h-c ele e a UNICA coisa que o `Field.h`
+    // faz com uma posicao.
     if (around.fence != nullptr)
     {
         const Vec2 held = heldInside(landing, radius, *around.fence);

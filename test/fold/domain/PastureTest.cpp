@@ -718,8 +718,26 @@ TEST(PastureTest, NOBODYEverEndsAStepInsideAnything)
     {
         pasture.step(Command{{1.0f, -1.0f}, true}); // empurrando na diagonal, contra a cerca
 
+        // A CERCA, que ate o degrau 05h-c era garantida por um `keepInside()` no
+        // fim do passo. Ele morreu porque os tres passaram a enxerga-la e a
+        // decidir sabendo dela — medido, zero disparos em 3600 passos com o cao
+        // empurrando na diagonal contra ela o tempo todo.
+        //
+        // O que garantia virou esta afirmacao. Se um dia alguem sair do pasto, e
+        // aqui que aparece, e nao num grampeamento mudo.
+        const auto insideTheFence = [&](const Vec2& who, const float radius, const char* name) {
+            ASSERT_GE(who.x, radius - 1e-3f) << name << " passou a cerca oeste no passo " << i;
+            ASSERT_LE(who.x, fold::domain::kFieldWidth - radius + 1e-3f) << name << " a leste, passo " << i;
+            ASSERT_GE(who.y, radius - 1e-3f) << name << " ao sul, passo " << i;
+            ASSERT_LE(who.y, fold::domain::kFieldHeight - radius + 1e-3f) << name << " ao norte, passo " << i;
+        };
+
+        insideTheFence(pasture.dog().position, kDogRadius, "o cao");
+
         for (const Wolf& wolf : pasture.wolves())
         {
+            insideTheFence(wolf.position, fold::domain::kWolfRadius, "um lobo");
+
             for (const Obstacle& solid : solids)
             {
                 ASSERT_GE(length(wolf.position - solid.position),
@@ -734,6 +752,9 @@ TEST(PastureTest, NOBODYEverEndsAStepInsideAnything)
             {
                 continue;
             }
+
+            insideTheFence(sheep.position, kSheepRadius, "uma ovelha");
+
             for (const Obstacle& solid : solids)
             {
                 ASSERT_GE(length(sheep.position - solid.position), solid.radius + kSheepRadius - 1e-3f)

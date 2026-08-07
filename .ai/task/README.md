@@ -76,6 +76,7 @@ de o consumidor forcar (ADR 0002).
 | 05g | [O medo tem posto](05g-o-medo-tem-posto.md) | done | Dominio | **o 0,52 s**: lobo ganha do cao |
 | 05h | [A vizinha](05h-a-vizinha.md) | done | Dominio | `Kin` evitada; **a separacao morre** |
 | 05h-b | [O cao tambem decide](05h-b-o-cao-tambem-decide.md) | done | Dominio | o ultimo "decide e depois e corrigido" |
+| 05h-c | [Sem arbitro externo](05h-c-sem-arbitro-externo.md) | done | Dominio | `Separation` e `keepInside` MORREM |
 | 05i | `Kin`: contagio de susto | todo | Dominio | comportamento novo, sem coesao de graca |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
 | 07 | Dominio: XP, nivel e a oferta | todo | Dominio | **progressao entre rodadas** |
