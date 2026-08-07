@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
+#include "fold/domain/Dog.h" // kDogRadius
 #include "fold/domain/Field.h"
 #include "fold/domain/Sheep.h"
 
+using fold::domain::kDogRadius;
 using fold::domain::keepInside;
 using fold::domain::kFieldHeight;
 using fold::domain::kFieldWidth;
@@ -75,7 +77,7 @@ TEST(FieldTest, ABiggerBodyStopsFartherFromTheFence)
     Vec2 dog{-500.0f, 200.0f};
 
     keepInside(sheep, kSheepRadius);
-    keepInside(dog, 11.0f);
+    keepInside(dog, kDogRadius);
 
     EXPECT_LT(sheep.x, dog.x);
 }

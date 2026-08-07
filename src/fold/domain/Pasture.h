@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "fold/domain/Perception.h"
+
 #include "fold/domain/Dog.h"
 #include "fold/domain/Field.h"
 #include "fold/domain/Obstacle.h"
@@ -13,6 +15,40 @@
 namespace fold::domain {
 
 /// O pasto: o cao, o rebanho, os lobos, o que atrapalha todos, a cerca e o redil.
+///
+/// # A intencao dele, escrita no degrau 05d porque nao existia
+///
+/// Ate aqui a frase acima era tudo o que havia — e ela e um INVENTARIO, e nao uma
+/// intencao: diz o que ele guarda, e nao para que serve. Toda outra peca do
+/// dominio abre com uma afirmacao (*"a cerca nao devolve ninguem: ela SEGURA"*,
+/// *"encostar nao conta"*, *"medo e medo"*); esta abria com uma lista.
+///
+/// Havia prova de que ninguem o lia como contrato: a documentacao do `step()`
+/// dizia "CINCO passadas" e listava sete, e afirmava "ele nao devolve nada" desde
+/// o degrau 05, quando passou a devolver `Report`. Duas frases envelheceram
+/// sozinhas sem incomodar ninguem.
+///
+/// A intencao e uma so:
+///
+/// > **Este e o unico lugar do dominio onde a ORDEM importa.**
+///
+/// Todo o resto e funcao pura e sem ordem — `decide()`, `contact()`,
+/// `nudgeOut()`, `chooseTarget()`, `heldInside()`, `grazing()`. Da para chama-las
+/// em qualquer sequencia. Ele e o SEQUENCIADOR, e os argumentos de ordenacao do
+/// `step()` sao a parte mais bem defendida deste arquivo.
+///
+/// Disso sai o teste do que pertence aqui: **isto precisa acontecer num momento
+/// especifico em relacao a outra coisa?** O cao antes das ovelhas, sim. A cerca
+/// por ultimo, sim. *Quanto* uma ovelha cede para outra, nao — e por isso essa
+/// politica saiu daqui no 05d e foi morar com quem cede.
+///
+/// # E ele tem uma SEGUNDA intencao, que e o proprio problema
+///
+/// Ele tambem POSSUI o estado. E possuir o estado e um ima: qualquer coisa que
+/// precise do cao, do rebanho e dos lobos ao mesmo tempo tem de vir para onde eles
+/// estao — nao por pertencer aqui, mas por nao ter outro endereco. Foi assim que a
+/// IA do lobo inteira acabou escrita inline no passo 6 enquanto a da ovelha ganhou
+/// arquivo proprio: nao houve decisao entre as duas.
 class Pasture
 {
 public:
@@ -44,7 +80,7 @@ public:
     Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles = {}, Pen pen = {},
             std::vector<Wolf> wolves = {});
 
-    /// Um passo de `kStep`, em CINCO passadas, nesta ordem:
+    /// Um passo de `kStep`, em SETE passadas, nesta ordem:
     ///
     /// 1. o **cao anda**;
     /// 2. o cao e **bloqueado** pelas ovelhas;
@@ -72,8 +108,15 @@ public:
     /// Isso funciona porque a separacao mexe em POSICAO, e nunca em velocidade —
     /// ela nao acorda ninguem.
     ///
-    /// Ele nao devolve nada, e isso e proposital: ainda nao ha evento nenhum para
-    /// relatar. O relatorio nasce no degrau em que a primeira coisa acontecer.
+    /// # Nenhuma passada escreve pelas costas de outra
+    ///
+    /// As correcoes de sobreposicao DEVOLVEM o deslocamento (`nudgeOut`), e quem o
+    /// aplica e este arquivo, a vista. Ate o degrau 05d elas escreviam direto na
+    /// posicao recebida, e a posicao de uma ovelha tinha quatro escritores num
+    /// unico passo — a decisao dela, a vizinha, a arvore e a cerca —, nenhum
+    /// sabendo dos outros. Valia o que sobrasse da ultima escrita, e foi assim que
+    /// a correcao contra as arvores acabou dirigindo o rebanho sem que ninguem
+    /// tivesse decidido isso.
     Report step(const Command& command);
 
     [[nodiscard]] const Dog& dog() const { return m_dog; }
@@ -114,6 +157,11 @@ public:
     [[nodiscard]] bool allPenned() const;
 
 private:
+    /// O que a ovelha da vez enxerga. Ele mora aqui, e nao dentro do laco, para
+    /// nao alocar uma vez por ovelha por quadro — a lista tem o mesmo tamanho
+    /// quadro apos quadro.
+    std::vector<Seen> m_seen;
+
     Dog                   m_dog;
     std::vector<Sheep>    m_flock;
     std::vector<Obstacle> m_obstacles;

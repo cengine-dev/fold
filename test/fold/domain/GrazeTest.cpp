@@ -4,10 +4,10 @@
 
 #include "fold/domain/Graze.h"
 #include "fold/domain/Pasture.h"
+#include "fold/domain/SheepBrain.h"
 
 using fold::domain::Command;
 using fold::domain::Dog;
-using fold::domain::graze;
 using fold::domain::grazing;
 using fold::domain::kGrazeSpeed;
 using fold::domain::kSheepFleeSpeed;
@@ -15,14 +15,33 @@ using fold::domain::kStep;
 using fold::domain::length;
 using fold::domain::Pasture;
 using fold::domain::Sheep;
+using fold::domain::Perception;
 using fold::domain::Vec2;
+
+namespace {
+
+/// Um passo de deriva.
+///
+/// O `graze()` morreu no degrau 05d: o deslocamento do pasto virou uma das
+/// respostas do `decide()`, e nao mais uma funcao que o `Pasture` tinha de
+/// lembrar de chamar no ramo certo. As afirmacoes deste arquivo continuam as
+/// mesmas — o que mudou e que agora elas passam pelo cerebro, que e por onde o
+/// jogo passa.
+void drift(Sheep& sheep)
+{
+    const auto decision = decide(sheep, Perception{});
+    sheep.position += decision.move;
+    sheep.wander = decision.wander;
+}
+
+} // namespace
 
 TEST(GrazeTest, ASheepThatGrazesMovesSlowly)
 {
     Sheep sheep = grazing({500.0f, 200.0f}, 0);
 
     const Vec2 before = sheep.position;
-    graze(sheep);
+    drift(sheep);
 
     EXPECT_NEAR(length(sheep.position - before), kGrazeSpeed * kStep, 1e-4f);
 }
@@ -43,7 +62,7 @@ TEST(GrazeTest, TheDirectionTURNS_ItIsNotAStraightLine)
     const float first = sheep.wander;
     for (int i = 0; i < 120; ++i)
     {
-        graze(sheep);
+        drift(sheep);
     }
 
     EXPECT_NE(sheep.wander, first);
@@ -59,7 +78,7 @@ TEST(GrazeTest, TheDriftIsBOUNDED_ItComesBack)
 
     for (int i = 0; i < 60 * 240; ++i)
     {
-        graze(sheep);
+        drift(sheep);
         const float away = length(sheep.position - start);
         farthest = away > farthest ? away : farthest;
     }
@@ -78,8 +97,8 @@ TEST(GrazeTest, TwoSheepDriftDIFFERENTLY)
 
     for (int i = 0; i < 300; ++i)
     {
-        graze(first);
-        graze(second);
+        drift(first);
+        drift(second);
     }
 
     EXPECT_GT(length(second.position - first.position), 20.0f);
@@ -95,8 +114,8 @@ TEST(GrazeTest, TheDriftIsDETERMINISTIC)
 
     for (int i = 0; i < 500; ++i)
     {
-        graze(once);
-        graze(twice);
+        drift(once);
+        drift(twice);
     }
 
     EXPECT_FLOAT_EQ(once.position.x, twice.position.x);

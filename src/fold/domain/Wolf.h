@@ -17,6 +17,24 @@ struct Wolf
 
 inline constexpr float kWolfRadius = 12.0f;
 
+/// # Como o lobo resolve estar onde nao pode estar
+///
+/// **Contra arvore e pedra, ele cede inteiro** — a mesma restricao dura que vale
+/// para todo mundo.
+inline constexpr float kWolfYieldsToSolid = 1.0f;
+
+/// **Contra outro lobo, ele nao cede nada: dois lobos se ATRAVESSAM.**
+///
+/// Este zero e a razao de este bloco existir. Ate o degrau 05d nao havia decisao
+/// nenhuma aqui — havia uma AUSENCIA: o passo 6 simplesmente nao separava lobos, e
+/// ninguem conseguia notar que isso tinha sido escolhido, muito menos discordar.
+///
+/// Continua sendo o comportamento de hoje, e continua **em aberto**: dois lobos
+/// empilhados parecem um lobo so, e o jogador nao consegue contar a ameaca que ve.
+/// Mudar isso e trocar este numero — e uma pergunta para quem joga, e nao para
+/// quem escreve.
+inline constexpr float kWolfYieldsToWolf = 0.0f;
+
 /// A velocidade dele, e ela esta entre as outras tres de proposito:
 ///
 /// | | |

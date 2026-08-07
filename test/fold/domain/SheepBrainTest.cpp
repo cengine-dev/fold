@@ -1,26 +1,53 @@
+#include <cmath>
 #include <vector>
 
 #include <gtest/gtest.h>
 
-#include "fold/domain/Dog.h" // kStep
+#include "fold/domain/Dog.h"   // kStep
+#include "fold/domain/Field.h" // kFieldWidth, kFieldHeight
+#include "fold/domain/Graze.h"    // kGrazeSpeed, grazing()
+#include "fold/domain/Obstacle.h" // kTreeRadius
 #include "fold/domain/SheepBrain.h"
 
 using fold::domain::Behaviour;
+using fold::domain::Circle;
 using fold::domain::decide;
+using fold::domain::Fence;
+using fold::domain::grazing;
+using fold::domain::kFence;
+using fold::domain::kGrazeSpeed;
 using fold::domain::kSheepFleeSpeed;
+using fold::domain::kSheepRadius;
+using fold::domain::kTreeRadius;
 using fold::domain::kStep;
 using fold::domain::length;
 using fold::domain::Perception;
 using fold::domain::Sheep;
-using fold::domain::Threat;
+using fold::domain::Role;
+using fold::domain::Seen;
 using fold::domain::Vec2;
 
 namespace {
 
-[[nodiscard]] Perception seeing(const std::vector<Threat>& threats)
+[[nodiscard]] Perception seeing(const std::vector<Seen>& things)
 {
-    return {threats.data(), threats.size()};
+    return {things.data(), things.size()};
 }
+
+/// A mesma cena, mas com a CERCA ligada.
+///
+/// Que ela seja opcional e o ganho do rearranjo: ate aqui a cerca era lida pelo
+/// cerebro por conta propria, e nao havia como montar uma cena sem borda — por
+/// isso todo teste do rebanho tinha de ser armado no meio do campo. Os testes
+/// acima agora estao de fato ISOLADOS: nada alem das ameacas existe neles.
+[[nodiscard]] Perception fenced(const std::vector<Seen>& things)
+{
+    return {things.data(), things.size(), &kFence};
+}
+
+/// Encostada na cerca de baixo: mais um passo para la e o `keepInside()` a
+/// grampeia. E a posicao em que o jogador PRENSA o rebanho de proposito.
+constexpr float kAgainstTheBottomFence = kSheepRadius + 0.5f;
 
 constexpr float kStride = kSheepFleeSpeed * kStep;
 
@@ -36,7 +63,7 @@ TEST(SheepBrainTest, WithNothingAroundSheGrazes)
 TEST(SheepBrainTest, AThreatOutOfRangeIsNotAThreat)
 {
     const Sheep                sheep{{500.0f, 300.0f}};
-    const std::vector<Threat>  far{Threat{{900.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen>  far{Seen{{900.0f, 300.0f}, 60.0f, Role::Threat}};
 
     EXPECT_EQ(decide(sheep, seeing(far)).behaviour, Behaviour::Grazing);
 }
@@ -47,8 +74,8 @@ TEST(SheepBrainTest, TheEDGEOfTheRangeIsNotInsideIt)
     // parada exatamente na borda alternaria entre pastar e fugir a cada quadro.
     const Sheep sheep{{560.0f, 300.0f}};
 
-    const std::vector<Threat> onTheEdge{Threat{{500.0f, 300.0f}, 60.0f}};
-    const std::vector<Threat> justInside{Threat{{500.01f, 300.0f}, 60.0f}};
+    const std::vector<Seen> onTheEdge{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
+    const std::vector<Seen> justInside{Seen{{500.01f, 300.0f}, 60.0f, Role::Threat}};
 
     EXPECT_EQ(decide(sheep, seeing(onTheEdge)).behaviour, Behaviour::Grazing);
     EXPECT_EQ(decide(sheep, seeing(justInside)).behaviour, Behaviour::Fleeing);
@@ -57,7 +84,7 @@ TEST(SheepBrainTest, TheEDGEOfTheRangeIsNotInsideIt)
 TEST(SheepBrainTest, SheFleesDirectlyAwayFromASingleThreat)
 {
     const Sheep               sheep{{530.0f, 340.0f}};
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
 
     const auto decision = decide(sheep, seeing(dog));
 
@@ -83,11 +110,11 @@ TEST(SheepBrainTest, THREEThreatsMoveHerExactlyAsFarAsONE)
     // aplicadas em sequencia nao sao uma decisao.**
     const Sheep sheep{{540.0f, 300.0f}};
 
-    const std::vector<Threat> one{Threat{{500.0f, 300.0f}, 60.0f}};
-    const std::vector<Threat> around{Threat{{500.0f, 300.0f}, 60.0f}, Threat{{560.0f, 260.0f}, 82.0f},
-                                     Threat{{560.0f, 340.0f}, 82.0f}};
-    const std::vector<Threat> sameSide{Threat{{500.0f, 300.0f}, 60.0f}, Threat{{505.0f, 300.0f}, 82.0f},
-                                       Threat{{510.0f, 300.0f}, 82.0f}};
+    const std::vector<Seen> one{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
+    const std::vector<Seen> around{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}, Seen{{560.0f, 260.0f}, 82.0f, Role::Threat},
+                                     Seen{{560.0f, 340.0f}, 82.0f, Role::Threat}};
+    const std::vector<Seen> sameSide{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}, Seen{{505.0f, 300.0f}, 82.0f, Role::Threat},
+                                       Seen{{510.0f, 300.0f}, 82.0f, Role::Threat}};
 
     EXPECT_NEAR(length(decide(sheep, seeing(one)).move), kStride, 1e-4f);
     EXPECT_NEAR(length(decide(sheep, seeing(around)).move), kStride, 1e-4f);
@@ -100,7 +127,7 @@ TEST(SheepBrainTest, CorneredSheRunsPERPENDICULAR)
     // sair pelo lado. Fugir so do mais proximo faria ela correr direto para o
     // outro, e trocar de ideia a cada quadro — um tremor em vez de uma decisao.
     const Sheep               sheep{{500.0f, 300.0f}};
-    const std::vector<Threat> pincer{Threat{{500.0f, 260.0f}, 82.0f}, Threat{{500.0f, 340.0f}, 82.0f}};
+    const std::vector<Seen> pincer{Seen{{500.0f, 260.0f}, 82.0f, Role::Threat}, Seen{{500.0f, 340.0f}, 82.0f, Role::Threat}};
 
     const auto decision = decide(sheep, seeing(pincer));
 
@@ -109,7 +136,7 @@ TEST(SheepBrainTest, CorneredSheRunsPERPENDICULAR)
     EXPECT_EQ(decision.behaviour, Behaviour::Fleeing);
 
     // Com o mesmo par ligeiramente torto, ela sai pelo lado.
-    const std::vector<Threat> tilted{Threat{{505.0f, 260.0f}, 82.0f}, Threat{{505.0f, 340.0f}, 82.0f}};
+    const std::vector<Seen> tilted{Seen{{505.0f, 260.0f}, 82.0f, Role::Threat}, Seen{{505.0f, 340.0f}, 82.0f, Role::Threat}};
     const auto                sideways = decide(sheep, seeing(tilted));
 
     EXPECT_LT(sideways.move.x, 0.0f);                 // para longe dos dois
@@ -121,7 +148,7 @@ TEST(SheepBrainTest, PinnedBetweenTwoThreatsSheIsStillALARMED)
     // O estado importa mesmo sem movimento: e o que o som e a arte leem, e o que
     // impede a ovelha de pastar tranquila entre dois lobos.
     const Sheep               sheep{{500.0f, 300.0f}};
-    const std::vector<Threat> pincer{Threat{{500.0f, 260.0f}, 82.0f}, Threat{{500.0f, 340.0f}, 82.0f}};
+    const std::vector<Seen> pincer{Seen{{500.0f, 260.0f}, 82.0f, Role::Threat}, Seen{{500.0f, 340.0f}, 82.0f, Role::Threat}};
 
     const auto decision = decide(sheep, seeing(pincer));
 
@@ -139,7 +166,7 @@ TEST(SheepBrainTest, TheDEFAULTTemperamentPreservesTheOldGame)
     const Sheep sheep{{555.0f, 300.0f}};
     ASSERT_FLOAT_EQ(sheep.temperament.alertness, 1.0f);
 
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}}; // 55 < 60
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}}; // 55 < 60
 
     EXPECT_EQ(decide(sheep, seeing(dog)).behaviour, Behaviour::Fleeing);
 }
@@ -152,7 +179,7 @@ TEST(SheepBrainTest, ATameSheepLetsYouComeCloser)
     Sheep tame{{555.0f, 300.0f}};
     tame.temperament.alertness = 0.5f; // percebe so 30 de alcance
 
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
 
     EXPECT_EQ(decide(tame, seeing(dog)).behaviour, Behaviour::Grazing);
 }
@@ -162,7 +189,7 @@ TEST(SheepBrainTest, ASkittishSheepBoltsEarlier)
     Sheep skittish{{580.0f, 300.0f}};
     skittish.temperament.alertness = 2.0f; // percebe 120 de alcance
 
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}}; // 80 > 60
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}}; // 80 > 60
 
     EXPECT_EQ(decide(skittish, seeing(dog)).behaviour, Behaviour::Fleeing);
 }
@@ -176,7 +203,7 @@ TEST(SheepBrainTest, TemperamentShiftsWHENSheRuns_NotHOWFAST)
     Sheep jumpy = calm;
     jumpy.temperament.alertness = 3.0f;
 
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
 
     EXPECT_NEAR(length(decide(calm, seeing(dog)).move), kStride, 1e-4f);
     EXPECT_NEAR(length(decide(jumpy, seeing(dog)).move), kStride, 1e-4f);
@@ -188,7 +215,7 @@ TEST(SheepBrainTest, TheDecisionHasNoMEMORY)
     // Um rebanho que decide pelo que aconteceu antes e um rebanho que o jogador
     // nao consegue prever.
     const Sheep               sheep{{540.0f, 300.0f}};
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
 
     const auto first = decide(sheep, seeing(dog));
     const auto again = decide(sheep, seeing(dog));
@@ -211,7 +238,7 @@ TEST(SheepBrainTest, SheFleesAtTheSAMESPEEDNearOrFar)
     // conseguir prever o rebanho. Com velocidade constante, o alcance e uma LINHA
     // DURA e ele aprende exatamente onde ela esta; com resposta gradual, ele
     // aprenderia uma curva.
-    const std::vector<Threat> dog{Threat{{500.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
 
     const Sheep close{{505.0f, 300.0f}};
     const Sheep almostOut{{559.5f, 300.0f}};
@@ -226,8 +253,8 @@ TEST(SheepBrainTest, TheWolfScaresFromFartherThanTheDog)
     // dois e o raio. O cerebro nao sabe qual e qual — e nao precisa: medo e medo.
     const Sheep sheep{{570.0f, 300.0f}}; // 70 de distancia
 
-    const std::vector<Threat> asDog{Threat{{500.0f, 300.0f}, 60.0f}};  // 70 > 60
-    const std::vector<Threat> asWolf{Threat{{500.0f, 300.0f}, 82.0f}}; // 70 < 82
+    const std::vector<Seen> asDog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};  // 70 > 60
+    const std::vector<Seen> asWolf{Seen{{500.0f, 300.0f}, 82.0f, Role::Threat}}; // 70 < 82
 
     EXPECT_EQ(decide(sheep, seeing(asDog)).behaviour, Behaviour::Grazing);
     EXPECT_EQ(decide(sheep, seeing(asWolf)).behaviour, Behaviour::Fleeing);
@@ -239,8 +266,8 @@ TEST(SheepBrainTest, ABiggerReachTouchesSheepThatWereSafe)
     // primeiro aprimoramento da lista (degrau 07). Este teste guarda o efeito.
     const Sheep sheep{{620.0f, 300.0f}};
 
-    const std::vector<Threat> small{Threat{{500.0f, 300.0f}, 60.0f}};
-    const std::vector<Threat> big{Threat{{500.0f, 300.0f}, 200.0f}};
+    const std::vector<Seen> small{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
+    const std::vector<Seen> big{Seen{{500.0f, 300.0f}, 200.0f, Role::Threat}};
 
     EXPECT_EQ(decide(sheep, seeing(small)).behaviour, Behaviour::Grazing);
     EXPECT_EQ(decide(sheep, seeing(big)).behaviour, Behaviour::Fleeing);
@@ -251,11 +278,196 @@ TEST(SheepBrainTest, ASheepStandingExactlyOnAThreatDoesNotExplode)
     // Nao ha direcao para fugir, e o jogo nao alcanca este estado (o cao nunca
     // encosta na ovelha). O cerebro so precisa nao produzir um vetor invalido.
     const Sheep               sheep{{500.0f, 300.0f}};
-    const std::vector<Threat> onTop{Threat{{500.0f, 300.0f}, 60.0f}};
+    const std::vector<Seen> onTop{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
 
     const auto decision = decide(sheep, seeing(onTop));
 
+    // A afirmacao MUDOU no degrau 05d, e vale registrar por que: ate ali este
+    // teste cobrava `move == {0,0}`, porque o cerebro devolvia o vetor nulo para
+    // quem pastava e o deslocamento vinha de outra funcao. Agora o pasto tambem e
+    // um deslocamento do cerebro, entao o numero certo aqui deixou de ser zero.
+    //
+    // O que o teste sempre quis dizer continua igual: sem direcao para fugir, ela
+    // nao recebe um vetor invalido — ela simplesmente pasta.
     EXPECT_EQ(decision.behaviour, Behaviour::Grazing);
-    EXPECT_FLOAT_EQ(decision.move.x, 0.0f);
-    EXPECT_FLOAT_EQ(decision.move.y, 0.0f);
+    EXPECT_NEAR(length(decision.move), kGrazeSpeed * kStep, 1e-4f);
+}
+
+// --- degrau 05d: a direcao e uma ESCOLHA, e nao o residuo de um empurrao ---
+
+TEST(SheepBrainTest, PinnedOnTheFenceSheRunsALONGIt)
+{
+    // O caso que o degrau 05d existe para consertar, e ele e o caso que o jogador
+    // provoca de proposito: cao em cima, cerca embaixo. A fuga ideal aponta para
+    // dentro da madeira.
+    //
+    // Antes deste degrau ela corria contra a cerca e o `clamp` do passo 7 a
+    // devolvia — a direcao final era o RESIDUO de um grampeamento, e nao a
+    // decisao de ninguem. Agora ela ve a cerca antes e sai rente.
+    const Sheep               sheep{{500.0f, kAgainstTheBottomFence}};
+    const std::vector<Seen> above{Seen{{500.0f, kAgainstTheBottomFence + 50.0f}, 60.0f, Role::Threat}};
+
+    const auto decision = decide(sheep, fenced(above));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(decision.move.y, 0.0f, 1e-4f);       // nao entra na cerca
+    EXPECT_GT(std::abs(decision.move.x), 1.0f);      // e nao fica parada
+}
+
+TEST(SheepBrainTest, SlidingIsAtFULLSpeed)
+{
+    // Deslizar nao e fugir devagar. Se a velocidade caisse junto com a componente
+    // removida, a resposta a presenca passaria a depender do ANGULO com a cerca —
+    // e a promessa do degrau 02 (dentro do alcance, exatamente 70) so valeria no
+    // meio do campo.
+    const Sheep               sheep{{500.0f, kAgainstTheBottomFence}};
+    const std::vector<Seen> above{Seen{{500.0f, kAgainstTheBottomFence + 50.0f}, 60.0f, Role::Threat}};
+
+    EXPECT_NEAR(length(decide(sheep, fenced(above)).move), kSheepFleeSpeed * kStep, 1e-4f);
+}
+
+TEST(SheepBrainTest, TwoSheepPinnedSideBySideEscapeToOPPOSITESides)
+{
+    // O desempate e a deriva de cada uma, e e por isso que ele nao precisa de
+    // sorteio: duas ovelhas prensadas no mesmo lugar ja tem derivas diferentes, e
+    // se abrem para os dois lados em vez de virarem uma fila.
+    Sheep first = grazing({500.0f, kAgainstTheBottomFence}, 0);
+    Sheep second = grazing({500.0f, kAgainstTheBottomFence}, 1);
+
+    const std::vector<Seen> above{Seen{{500.0f, kAgainstTheBottomFence + 50.0f}, 60.0f, Role::Threat}};
+
+    const float one = decide(first, fenced(above)).move.x;
+    const float other = decide(second, fenced(above)).move.x;
+
+    EXPECT_LT(one * other, 0.0f); // sinais opostos
+}
+
+TEST(SheepBrainTest, TheTieBreakDoesNotCHATTER)
+{
+    // A deriva fica CONGELADA durante a fuga (`Decision::wander` devolve a mesma
+    // fase), e e isso que torna o desempate estavel. Se ela avancasse, o lado
+    // escolhido poderia virar no meio da corrida e a ovelha tremeria contra a
+    // cerca em vez de escapar.
+    Sheep sheep = grazing({500.0f, kAgainstTheBottomFence}, 0);
+
+    const std::vector<Seen> above{Seen{{500.0f, kAgainstTheBottomFence + 50.0f}, 60.0f, Role::Threat}};
+
+    const float firstSide = decide(sheep, fenced(above)).move.x;
+
+    for (int i = 0; i < 120; ++i)
+    {
+        const auto decision = decide(sheep, fenced(above));
+        EXPECT_GT(firstSide * decision.move.x, 0.0f); // sempre o mesmo lado
+        sheep.wander = decision.wander;               // so a fase; a posicao e outra historia
+    }
+}
+
+TEST(SheepBrainTest, SheGoesAROUNDATreeInsteadOfINTOIt)
+{
+    // A mesma regra, outra superficie — e aqui a normal NAO e um eixo, que e
+    // exatamente o caso que o `contact()` existe para responder. Este e o terceiro
+    // uso dele no jogo, e o terceiro com politica diferente: aqui ninguem e
+    // movido, ele so diz de que lado a saida esta.
+    const Sheep sheep{{476.0f, 300.0f}};
+
+    // UMA lista, com papeis diferentes — que e o ponto do degrau 05e: o cerebro
+    // percorre uma colecao homogenea e o papel diz o que fazer com cada item.
+    const std::vector<Seen> around{
+        Seen{{526.0f, 300.0f}, 60.0f, Role::Threat},    // empurra para a esquerda
+        Seen{{450.0f, 300.0f}, kTreeRadius, Role::Solid} // bem na frente
+    };
+
+    const auto decision = decide(sheep, seeing(around));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(decision.move.x, 0.0f, 1e-4f);           // nao entra no tronco
+    EXPECT_GT(std::abs(decision.move.y), 1.0f);          // contorna
+    EXPECT_NEAR(length(decision.move), kSheepFleeSpeed * kStep, 1e-4f);
+}
+
+TEST(SheepBrainTest, WithTheWayCLEARNothingChanges)
+{
+    // A propriedade que torna o degrau seguro: no meio do campo, sem arvore
+    // nenhuma, a decisao e byte a byte a que era antes do 05d. O desvio so custa
+    // alguma coisa quando ha o que desviar.
+    const Sheep               sheep{{530.0f, 340.0f}};
+    const std::vector<Seen> dog{Seen{{500.0f, 300.0f}, 60.0f, Role::Threat}};
+
+    const auto decision = decide(sheep, seeing(dog));
+
+    EXPECT_NEAR(decision.move.y / decision.move.x, 40.0f / 30.0f, 1e-4f);
+    EXPECT_NEAR(length(decision.move), kSheepFleeSpeed * kStep, 1e-4f);
+}
+
+TEST(SheepBrainTest, InACORNERSheStopsButStaysALARMED)
+{
+    // Duas superficies fechando os dois lados: nao ha rente para onde correr. Ela
+    // para — e o jogador PODE prensar, so que agora tem de usar a quina, e nao
+    // qualquer pedaco de cerca.
+    //
+    // O comportamento continua `Fleeing`, que e o que o som e a arte leem: uma
+    // ovelha encurralada nao esta pastando tranquila.
+    const Sheep sheep{{kSheepRadius + 0.5f, kAgainstTheBottomFence}};
+
+    const std::vector<Seen> fromTheField{
+        Seen{{kSheepRadius + 40.0f, kAgainstTheBottomFence + 40.0f}, 60.0f, Role::Threat}};
+
+    const auto decision = decide(sheep, fenced(fromTheField));
+
+    EXPECT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(length(decision.move), 0.0f, 1e-3f);
+}
+
+TEST(SheepBrainTest, AGrazingSheepAlsoAvoidsTheTree)
+{
+    // A viabilidade nao e uma regra da fuga: e uma regra do MOVIMENTO. Uma ovelha
+    // pastando que entrasse na arvore e fosse expulsa pelo passo 5 teria o mesmo
+    // defeito, so que devagar.
+    Sheep sheep = grazing({476.0f, 300.0f}, 0);
+    sheep.wander = 3.14159265f; // derivando para a esquerda, contra o tronco
+    sheep.wanderTurn = 0.0f;
+
+    const std::vector<Seen> tree{Seen{{450.0f, 300.0f}, kTreeRadius, Role::Solid}};
+
+    const auto decision = decide(sheep, seeing(tree));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Grazing);
+    EXPECT_NEAR(decision.move.x, 0.0f, 1e-4f);
+    EXPECT_NEAR(length(decision.move), kGrazeSpeed * kStep, 1e-4f);
+}
+
+TEST(SheepBrainTest, TheDriftDoesNotAdvanceWhileSheRuns)
+{
+    // Ela volta a pastar de onde parou — e, mais importante, e o que mantem o
+    // desempate estavel durante a corrida inteira.
+    Sheep sheep = grazing({500.0f, 300.0f}, 2);
+
+    const std::vector<Seen> dog{Seen{{460.0f, 300.0f}, 60.0f, Role::Threat}};
+    const std::vector<Seen> nobody;
+
+    EXPECT_FLOAT_EQ(decide(sheep, seeing(dog)).wander, sheep.wander);
+    EXPECT_NE(decide(sheep, seeing(nobody)).wander, sheep.wander);
+}
+
+TEST(SheepBrainTest, SheOnlyAvoidsWhatSheWasGIVEN)
+{
+    // A propriedade que o rearranjo comprou, e ela e a razao de a cerca ter virado
+    // dado: **quem decide o que a ovelha enxerga e quem monta a cena**, e nao este
+    // arquivo.
+    //
+    // A MESMA ovelha, na MESMA posicao, com a MESMA ameaca — e duas decisoes
+    // diferentes, porque numa delas a cerca existe para ela e na outra nao. O
+    // cerebro nao sabe o que e uma cerca; ele sabe reagir a uma superficie.
+    const Sheep               sheep{{500.0f, kAgainstTheBottomFence}};
+    const std::vector<Seen> above{Seen{{500.0f, kAgainstTheBottomFence + 50.0f}, 60.0f, Role::Threat}};
+
+    const auto blind = decide(sheep, seeing(above)); // sem cerca: corre reto
+    const auto seen = decide(sheep, fenced(above));  // com cerca: sai rente
+
+    EXPECT_LT(blind.move.y, 0.0f);            // para dentro da madeira
+    EXPECT_NEAR(seen.move.y, 0.0f, 1e-4f);    // rente a ela
+
+    // E as duas na velocidade cheia: enxergar a cerca nao a faz fugir mais devagar.
+    EXPECT_NEAR(length(blind.move), kStride, 1e-4f);
+    EXPECT_NEAR(length(seen.move), kStride, 1e-4f);
 }

@@ -7,15 +7,9 @@
 #include "fold/domain/Hunt.h"
 #include "fold/domain/Separation.h"
 #include "fold/domain/SheepBrain.h"
+#include "fold/domain/SheepSight.h"
 
 namespace fold::domain {
-namespace {
-
-/// O raio do cao. Ele existe so para o cao ser BLOQUEADO — o cao nunca empurra,
-/// e nunca e empurrado por ninguem que nao seja solido.
-inline constexpr float kDogRadius = 11.0f;
-
-} // namespace
 
 Pasture::Pasture(Dog dog, std::vector<Sheep> sheep, std::vector<Obstacle> obstacles, Pen pen,
                  std::vector<Wolf> wolves)
@@ -38,33 +32,29 @@ Pasture::Report Pasture::step(const Command& command)
     {
         if (sheep.alive)
         {
-            pushOut(m_dog.position, kDogRadius, Circle{sheep.position, kSheepRadius});
+            m_dog.position += nudgeOut(m_dog.position, kDogRadius,
+                                       Circle{sheep.position, kSheepRadius}, kDogYieldsToSheep);
         }
     }
 
     // 3. E pelos obstaculos, que sao a restricao DURA e por isso vem por ultimo.
     for (const Obstacle& obstacle : m_obstacles)
     {
-        pushOut(m_dog.position, kDogRadius, Circle{obstacle.position, obstacle.radius});
+        m_dog.position += nudgeOut(m_dog.position, kDogRadius,
+                                   Circle{obstacle.position, obstacle.radius}, kDogYieldsToSolid);
     }
 
     // 4. AS OVELHAS DECIDEM.
     //
-    //    A lista de ameacas e montada UMA vez por passo, e nao uma por ovelha:
-    //    ela e a mesma para todas, e o cerebro so a percorre.
+    //    O mundo e montado UMA vez por passo e nao tem dono nem opiniao: ele e a
+    //    lista crua do que existe. Cada ovelha tira dali o pedaco que ENXERGA,
+    //    pelo filtro dela — que usa os atributos dela e e quem sabe traduzir
+    //    especie em papel.
     //
-    //    O cao e os lobos entram nela do mesmo jeito, com raios diferentes — o
-    //    cerebro nao sabe qual e qual, e nao precisa: medo e medo, e a diferenca
-    //    entre os dois ja esta na distancia.
-    std::vector<Threat> threats;
-    threats.reserve(m_wolves.size() + 1);
-    threats.push_back(Threat{m_dog.position, m_dog.presence});
-    for (const Wolf& wolf : m_wolves)
-    {
-        threats.push_back(Threat{wolf.position, kWolfMenace});
-    }
-
-    const Perception around{threats.data(), threats.size()};
+    //    Este arquivo nao sabe o que um lobo significa para uma ovelha. Ele
+    //    sequencia; quem sabe e ela.
+    const World world{&m_dog, m_wolves.data(), m_wolves.size(), m_obstacles.data(),
+                      m_obstacles.size(), &kFence};
 
     for (Sheep& sheep : m_flock)
     {
@@ -73,21 +63,18 @@ Pasture::Report Pasture::step(const Command& command)
             continue;
         }
 
+        look(sheep, world, m_seen);
+
+        const Perception around{m_seen.data(), m_seen.size(), world.fence};
+
+        // UM comportamento, UM deslocamento — e SEM ramo. Nao existe caminho em
+        // que dois movimentos se somem, nem em que nenhum aconteca; a promessa
+        // do degrau 02 (dentro do alcance, a resposta a presenca e exatamente a
+        // fuga) deixou de depender de o chamador lembrar de nada.
         const Decision decision = decide(sheep, around);
 
-        // UM comportamento, UM deslocamento. As duas coisas nunca se somam: e a
-        // regra que protege a promessa do degrau 02 (dentro do alcance, a
-        // resposta a presenca e exatamente a fuga) e a que vai valer para os
-        // comportamentos que ainda nao existem.
-        switch (decision.behaviour)
-        {
-        case Behaviour::Fleeing:
-            sheep.position += decision.move;
-            break;
-        case Behaviour::Grazing:
-            graze(sheep);
-            break;
-        }
+        sheep.position += decision.move;
+        sheep.wander = decision.wander;
     }
 
     // 5. E se acomodam: primeiro entre si, depois fora das arvores.
@@ -102,7 +89,17 @@ Pasture::Report Pasture::step(const Command& command)
         {
             if (m_flock[j].alive)
             {
-                separate(m_flock[i].position, m_flock[j].position, kSheepRadius);
+                // Os DOIS deslocamentos saem do mesmo estado anterior. Aplicar um
+                // antes de calcular o outro faria a segunda ovelha responder a uma
+                // posicao que a primeira ja mudou — e a metade deixaria de ser
+                // metade. Isto e ordenacao, e ordenacao e o trabalho deste arquivo.
+                const Vec2 before = m_flock[i].position;
+
+                m_flock[i].position += nudgeOut(before, kSheepRadius,
+                                                Circle{m_flock[j].position, kSheepRadius},
+                                                kSheepYieldsToSheep);
+                m_flock[j].position += nudgeOut(m_flock[j].position, kSheepRadius,
+                                                Circle{before, kSheepRadius}, kSheepYieldsToSheep);
             }
         }
     }
@@ -116,7 +113,9 @@ Pasture::Report Pasture::step(const Command& command)
 
         for (const Obstacle& obstacle : m_obstacles)
         {
-            pushOut(sheep.position, kSheepRadius, Circle{obstacle.position, obstacle.radius});
+            sheep.position += nudgeOut(sheep.position, kSheepRadius,
+                                       Circle{obstacle.position, obstacle.radius},
+                                       kSheepYieldsToSolid);
         }
     }
 
@@ -134,11 +133,24 @@ Pasture::Report Pasture::step(const Command& command)
 
         wolf.position += normalized(prey.position - wolf.position) * (kWolfSpeed * kStep);
 
-        // A arvore segura o lobo como segura qualquer um. Ele nao contorna, e o
-        // veto ao pathfinding ganha o QUARTO caso.
+        // A arvore segura o lobo como segura qualquer um: ele cede inteiro.
         for (const Obstacle& obstacle : m_obstacles)
         {
-            pushOut(wolf.position, kWolfRadius, Circle{obstacle.position, obstacle.radius});
+            wolf.position += nudgeOut(wolf.position, kWolfRadius,
+                                      Circle{obstacle.position, obstacle.radius}, kWolfYieldsToSolid);
+        }
+
+        // E OUTRO LOBO nao o segura, porque `kWolfYieldsToWolf` e zero: dois lobos
+        // se atravessam. Ate o degrau 05d isso era uma AUSENCIA — o passo
+        // simplesmente nao tinha estas linhas, e ninguem conseguia notar que a
+        // travessia tinha sido escolhida. Agora e um numero que da para trocar.
+        for (const Wolf& other : m_wolves)
+        {
+            if (&other != &wolf)
+            {
+                wolf.position += nudgeOut(wolf.position, kWolfRadius,
+                                          Circle{other.position, kWolfRadius}, kWolfYieldsToWolf);
+            }
         }
         keepInside(wolf.position, kWolfRadius);
 

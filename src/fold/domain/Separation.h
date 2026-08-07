@@ -1,43 +1,61 @@
 #pragma once
 
 #include "fold/domain/Contact.h"
-#include "fold/domain/Obstacle.h"
 
 namespace fold::domain {
 
-/// A POLITICA de separacao: dado um contato, quem cede e quanto.
+/// Quanto ESTE precisa andar para deixar de estar dentro daquele.
 ///
-/// O `contact()` responde a geometria e nao opina; aqui estao as tres opinioes
-/// deste jogo, e o fato de serem TRES no mesmo jogo e o que prova que o corte
-/// entre mecanismo e politica esta no lugar certo.
+/// # Ele nao move ninguem, e isso mudou no degrau 05d
 ///
-/// | quem | quem cede |
+/// Ate aqui existiam `separate()` e `pushOut()`, e os dois **escreviam na posicao
+/// que recebiam**. O dono viu o problema olhando o `Pasture`:
+///
+/// > "A classe Separation parece estar tomando a decisao se aconteceu o contato e
+/// > atualizar a position ou nao (…) A decisao de alterar a posicao nao seria de
+/// > dominio da Sheep??"
+///
+/// A posicao de uma ovelha era escrita por QUATRO lugares diferentes num unico
+/// passo — a decisao dela, a vizinha, a arvore e a cerca —, nenhum sabendo dos
+/// outros, e o resultado era o que sobrasse da ultima escrita. E foi assim que o
+/// `pushOut()` acabou dirigindo a ovelha em volta das arvores sem que ninguem
+/// tivesse decidido isso: ele escrevia por ultimo naquele trecho, entao ele
+/// ganhava.
+///
+/// E a mesma familia do defeito que o Counter documentou, onde eram DOIS LEITORES
+/// de evento e a emenda foi *"um leitor so = um ponto de leitura"*. Aqui e o
+/// espelho: muitos escritores.
+///
+/// Agora esta funcao **devolve o deslocamento** e nao escreve em nada. Quem
+/// escreve e o passo, a vista.
+///
+/// # O `share` e a POLITICA, e ela mora com quem cede
+///
+/// Quanto do empurrao este absorve:
+///
+/// | valor | significado |
 /// |---|---|
-/// | ovelha x ovelha | as duas, metade para cada |
-/// | ovelha x obstaculo | a ovelha, sozinha |
-/// | **cao x qualquer coisa** | **o cao, sozinho** |
+/// | `1.0` | ele sai inteiro — o outro nao cede nada (a arvore, a ovelha diante do cao) |
+/// | `0.5` | metade cada (duas ovelhas) |
+/// | `0.0` | ele nao cede (um lobo diante de outro lobo) |
 ///
-/// # A terceira e a que protege a fronteira-titulo
+/// **O numero nao mora aqui.** Ele mora no cabecalho de quem cede — `kSheepYields*`
+/// na `Sheep.h`, `kDogYields*` na `Dog.h`, `kWolfYields*` na `Wolf.h` —, e essa e a
+/// outra metade do que o dono pediu: que o dominio de cada bicho seja dono da
+/// propria resolucao, *"em que o lobo poderia resolver o mesmo problema de maneira
+/// diferente"*.
 ///
-/// O cao cede sempre, e nunca empurra nada — nem a ovelha, nem a arvore. Ele e
-/// **bloqueado**, e ser bloqueado nao e empurrar: a ovelha continua se movendo
-/// so pela propria decisao de fugir.
+/// Ate o degrau 05d havia QUATRO politicas diferentes no jogo e nenhuma estava
+/// escrita: todas eram consequencia de qual argumento o `Pasture` tinha passado
+/// para qual funcao. "O cao nunca move nada" e uma decisao documentada do jogo que
+/// existia apenas como um call site.
 ///
-/// Isso fecha o buraco que o degrau 02 registrou (o cao atravessava a ovelha) e
-/// reforca a licao da distancia: **nao da para atravessar o rebanho em linha
-/// reta.** Quem quiser chegar do outro lado rodeia — que e como se pastoreia.
-
-/// Duas ovelhas se sobrepondo: cada uma recua metade. Devolve se houve contato.
+/// # Quem chama continua responsavel pela ORDEM
 ///
-/// Metade para cada porque elas sao iguais — nao ha razao para uma ceder mais. E
-/// isso mexe em POSICAO, e nunca em velocidade: uma separacao que empurrasse de
-/// verdade faria um rebanho parado se espalhar sozinho.
-bool separate(Vec2& a, Vec2& b, float radius);
-
-/// Tira `position` de dentro de um circulo solido. So `position` se mexe.
-///
-/// Serve para os tres casos em que um lado nao cede: ovelha contra obstaculo,
-/// cao contra obstaculo e cao contra ovelha.
-bool pushOut(Vec2& position, float radius, const Circle& solid);
+/// Duas ovelhas se separando tem de calcular os dois deslocamentos a partir do
+/// MESMO estado anterior, senao a segunda responde a uma posicao que a primeira ja
+/// mudou. Isso e ordenacao, e ordenacao e do `Pasture` — a unica coisa que so ele
+/// pode fazer.
+[[nodiscard]] Vec2 nudgeOut(Vec2 position, float radius, const Circle& solid, float share);
 
 } // namespace fold::domain

@@ -2,35 +2,10 @@
 
 #include <cstddef>
 
-#include "fold/domain/Sheep.h"
+#include "fold/domain/Contact.h"    // Circle
+#include "fold/domain/Perception.h" // Role, Seen, Perception
 
 namespace fold::domain {
-
-/// Uma coisa de que a ovelha tem medo: onde esta, e de quao longe ela ja assusta.
-///
-/// O cao e o lobo entram aqui do mesmo jeito, com raios diferentes. O cerebro nao
-/// sabe qual e qual — e nao precisa: **medo e medo**, e a diferenca entre os dois
-/// e a distancia, que ja esta no `radius`.
-struct Threat
-{
-    Vec2  position = {};
-    float radius = 0.0f;
-};
-
-/// O que a ovelha PERCEBE.
-///
-/// Esta struct e o contrato de entrada do cerebro, e **a lista dela e a lista do
-/// que a ovelha pode levar em conta**. O que nao esta aqui, ela nao sabe.
-///
-/// Hoje ela ve so ameacas. As vizinhas entram no degrau em que existir um
-/// comportamento que as LEIA (agrupar, contagio) — um campo que ninguem le e a
-/// antecipacao que a casa cobra das libs, e a struct existir ja e a preparacao:
-/// acrescentar um campo mexe num lugar, e nao em cinco chamadas.
-struct Perception
-{
-    const Threat* threats = nullptr;
-    std::size_t   threatCount = 0;
-};
 
 /// O que a ovelha decidiu FAZER neste passo.
 ///
@@ -45,21 +20,41 @@ enum class Behaviour
     Fleeing, ///< ha ameaca no alcance: ela corre
 };
 
-/// A decisao: QUAL comportamento, e o deslocamento dele.
+/// A decisao: QUAL comportamento, o deslocamento dele, e a fase nova da deriva.
 ///
-/// Um comportamento e um deslocamento — nunca dois somados. E a regra central
-/// deste arquivo, e a razao de ele existir (ver `decide`).
+/// # Tudo o que a decisao produziu esta aqui dentro
+///
+/// Ate o degrau 05c o `move` so era preenchido na fuga, e quem calculava o passo
+/// do pasto era outra funcao, que ainda escrevia na ovelha por fora. O `Pasture`
+/// tinha de saber que, naquele caso, precisava chamar outra coisa — e um
+/// comportamento novo que esquecesse esse ramo simplesmente nao moveria ninguem,
+/// sem ninguem perceber.
+///
+/// Agora o pasto aplica **duas linhas, sem ramo**:
+///
+/// ```cpp
+/// sheep.position += decision.move;
+/// sheep.wander    = decision.wander;
+/// ```
+///
+/// Nao existe caminho em que dois movimentos se somem, nem em que nenhum
+/// aconteca. A garantia deixou de depender de o chamador lembrar.
 struct Decision
 {
     Behaviour behaviour = Behaviour::Grazing;
     Vec2      move = {};
+
+    /// A fase da deriva depois deste passo. **Ela nao avanca durante a fuga** — e
+    /// o que faz a ovelha voltar a pastar de onde parou, e o que torna o desempate
+    /// do `decide()` estavel enquanto ela corre.
+    float wander = 0.0f;
 };
 
 /// O cerebro da ovelha.
 ///
 /// # Por que ele existe: tres decisoes nao sao uma decisao
 ///
-/// Antes deste arquivo, o `Pasture::step()` chamava a fuga UMA VEZ POR AMEACA, e
+/// Antes do degrau 05c, o `Pasture::step()` chamava a fuga UMA VEZ POR AMEACA, e
 /// cada chamada movia a ovelha um passo inteiro. O resultado era medido assim:
 ///
 /// | situacao | quanto ela andava |
@@ -73,26 +68,51 @@ struct Decision
 /// Nao era um numero errado: era a ausencia de um lugar onde a decisao
 /// acontecesse.
 ///
-/// # A regra de hoje, e ela e curta de proposito
+/// # A ordem de PRIORIDADE, escrita porque e ela que esta sendo preparada
 ///
-/// 1. **alguma ameaca dentro do alcance** -> `Fleeing`. A direcao e a soma dos
-///    vetores unitarios "para longe de cada uma"; a velocidade e **sempre**
-///    `kSheepFleeSpeed`. Cercada por dois lobos, ela corre perpendicular a eles —
-///    uma direcao sensata, uma velocidade so;
-/// 2. **silencio** -> `Grazing`.
+/// > **Medo ganha de tudo, sempre.** Nao se comparam intensidades: se ha ameaca
+/// > no alcance, os outros comportamentos nem sao consultados.
 ///
-/// A soma e de vetores UNITARIOS, e **sem pesos**. E essa a linha que separa isto
-/// de boids: nao ha nada para ajustar, e a resposta a presenca volta a ser
-/// exatamente 70, sempre — que e o que o degrau 02 prometeu.
+/// Esta e a regra de arbitragem, e ela e por ORDEM e nao por peso. Pesos por
+/// distancia — "o lobo perto puxa mais que a arvore longe" — sao a forma que
+/// erra: trocam a LINHA DURA do alcance por uma curva, e o jogador perde a unica
+/// coisa que consegue aprender com precisao. Com dois comportamentos a regra
+/// parece obvia; ela esta escrita agora porque e o que o **agrupar** vai obedecer,
+/// e porque ate o degrau 05c ela existia so como *ordem dos passos do `Pasture`*,
+/// que e uma regra de prioridade escrita numa forma em que ninguem a reconhece.
 ///
-/// # A regra que vale para os comportamentos que ainda nao existem
+/// # A direcao e uma escolha, e nao um residuo
 ///
-/// > **Um comportamento e um deslocamento.** Agrupar e fugir nunca se somam;
-/// > pastar e fugir nunca se somam. O cerebro ESCOLHE, e nao mistura.
+/// A soma das fugas e de vetores UNITARIOS e sem pesos, e a velocidade e **sempre**
+/// `kSheepFleeSpeed`. Mas a direcao ideal muitas vezes nao e possivel — ela bate
+/// numa arvore ou na cerca —, e ate o degrau 05c a ovelha corria contra o
+/// obstaculo e o mundo a devolvia depois. **A direcao final era o residuo de um
+/// `clamp`, e nao uma decisao de ninguem.**
 ///
-/// E o limite que a medicao do degrau 02 impos: sob pressao a coesao nao existe —
-/// as linhas de fuga divergem, e quem junta o rebanho e o JOGADOR. Um comportamento
-/// de agrupar so pode viver no estado tranquilo.
+/// Agora ela ve antes: a componente que entra na superficie e removida, e o que
+/// sobra e normalizado de volta a velocidade cheia. Ela **desliza rente** a
+/// cerca em vez de se prensar nela.
+///
+/// Tres consequencias que a suite cobra:
+///
+/// - encurralada entre duas ameacas opostas, ela nao anda — mas continua
+///   `Fleeing`. O estado importa sem movimento: e o que o som e a arte leem;
+/// - com a saida bloqueada em todas as direcoes (uma QUINA da cerca), idem;
+/// - com a fuga exatamente perpendicular a cerca, o deslize seria zero e ela
+///   travaria. O desempate e a **propria deriva dela**, que esta congelada
+///   durante a fuga e portanto nao muda de quadro em quadro. Duas ovelhas
+///   prensadas lado a lado escapam para lados diferentes, sem sorteio nenhum.
+///
+/// # O que ele NAO decide
+///
+/// Sobreposicao com outra ovelha. Duas ovelhas no mesmo lugar e a correcao de um
+/// estado ja invalido, em que cada uma cede metade — nao e escolha de nenhuma das
+/// duas, e continua no `Pasture`. A linha:
+///
+/// > **O cerebro decide a INTENCAO; o mundo resolve a SOBREPOSICAO.**
+///
+/// O que ela pode ver e evitar e escolha dela; o que ja aconteceu e precisa ser
+/// desfeito, nao. E por essa porta que se entra na sopa de boids.
 [[nodiscard]] Decision decide(const Sheep& sheep, const Perception& around);
 
 } // namespace fold::domain

@@ -10,6 +10,7 @@
 
 using fold::domain::Command;
 using fold::domain::Dog;
+using fold::domain::kDogRadius;
 using fold::domain::kSheepFleeSpeed;
 using fold::domain::kSheepRadius;
 using fold::domain::kTreeRadius;
@@ -145,7 +146,7 @@ TEST(PastureTest, TheDogIsBLOCKEDByASheepAndNeverPassesThroughIt)
     // movendo so pela propria decisao de fugir, e o cao apenas nao atravessa.
     Pasture pasture(Dog{{100.0f, 200.0f}}, {Sheep{{130.0f, 200.0f}}});
 
-    constexpr float kMinimum = 11.0f + kSheepRadius; // raio do cao + da ovelha
+    constexpr float kMinimum = kDogRadius + kSheepRadius;
 
     for (int i = 0; i < 600; ++i)
     {
@@ -302,40 +303,76 @@ TEST(PastureTest, ATreeBlocksTheDog)
     run(pasture, Command{{1.0f, 0.0f}, true}, 600);
 
     // Ele encostou na arvore e parou ali — sem atravessar, e sem empurra-la.
-    EXPECT_NEAR(pasture.dog().position.x, 300.0f - kTreeRadius - 11.0f, 1.0f);
+    EXPECT_NEAR(pasture.dog().position.x, 300.0f - kTreeRadius - kDogRadius, 1.0f);
     EXPECT_FLOAT_EQ(pasture.obstacles()[0].position.x, 300.0f);
 }
 
-TEST(PastureTest, ATreeBlocksASheepToo)
+TEST(PastureTest, ASheepNEVEREndsAStepInsideATree)
 {
-    // O mesmo mecanismo, outra politica: a ovelha cede sozinha.
-    Pasture pasture(Dog{{100.0f, 200.0f}}, {Sheep{{140.0f, 200.0f}}},
+    // O que a arvore de fato garante — e o unico invariante que sobreviveu a
+    // medicao do degrau 05e (ver o teste seguinte).
+    //
+    // Repara que o cenario esta FORA do eixo (`y` da ovelha diferente do `y` da
+    // arvore), e isso e deliberado: alinhado, ele testaria a simetria.
+    Pasture pasture(Dog{{100.0f, 200.0f}}, {Sheep{{140.0f, 203.0f}}},
                     {Obstacle{{300.0f, 200.0f}, kTreeRadius}});
 
-    run(pasture, Command{{1.0f, 0.0f}, true}, 600);
+    for (int i = 0; i < 900; ++i)
+    {
+        pasture.step(Command{{1.0f, 0.0f}, true});
 
-    EXPECT_LE(pasture.sheep(0).position.x, 300.0f - kTreeRadius - kSheepRadius + 1.0f);
+        const float gap = length(pasture.sheep(0).position - Vec2{300.0f, 200.0f});
+        ASSERT_GE(gap, kTreeRadius + kSheepRadius - 1e-3f) << "ela entrou no tronco no passo " << i;
+    }
 }
 
-TEST(PastureTest, ASheepCorneredAgainstATreeStopsRunning)
+TEST(PastureTest, SheGoesAROUNDTheTree_AndTheOldClaimWasAnARTEFACT)
 {
-    // O achado do plano virando comportamento: **encalhar e o problema do
-    // JOGADOR, e nao da IA.** A ovelha nao contorna a arvore — ela empurra a
-    // arvore com o nariz e fica.
+    // # Uma afirmacao que este arquivo sustentou por tres degraus, e era falsa
     //
-    // O ecossistema vetou pathfinding com contra-evidencia (zelda e delve
-    // recusaram por escrito, no proprio codigo), e este jogo e o TERCEIRO caso a
-    // confirmar o veto — aqui encalhar nao e um defeito, e a coisa que da
-    // habilidade ao jogo: quem quiser aquela ovelha tem de rodear.
-    Pasture pasture(Dog{{100.0f, 200.0f}}, {Sheep{{140.0f, 200.0f}}},
+    // Ate o degrau 05e havia aqui um teste chamado
+    // `ASheepCorneredAgainstATreeStopsRunning`, que afirmava:
+    //
+    // > A ovelha nao contorna a arvore — ela empurra a arvore com o nariz e fica.
+    // > O ecossistema vetou pathfinding com contra-evidencia (zelda e delve
+    // > recusaram por escrito), e este jogo e o TERCEIRO caso a confirmar o veto.
+    //
+    // Ele passava. E passava por um motivo so: estava montado com o cao, a ovelha
+    // e a arvore **todos em `y = 200`** — exatamente no eixo de simetria, a unica
+    // configuracao em que a componente tangencial da fuga e zero.
+    //
+    // Medido, com a percepcao da arvore ainda DESLIGADA:
+    //
+    // | desalinhamento | onde ela parou | andou depois |
+    // |---|---|---|
+    // | 0,0 (exato) | x=274, antes da arvore | **0,00** |
+    // | 0,5 | x=307, **passou** dela | 70,00 |
+    // | 2,0 | x=283 | 70,00 |
+    // | 6,0 | x=277 | 70,00 |
+    //
+    // Meio grau fora do eixo e o comportamento e o oposto. **A ovelha sempre
+    // contornou**, desde o degrau 03 — o desvio vinha do `pushOut`, que tirava a
+    // penetracao pela normal e deixava a tangencial passar.
+    //
+    // > Um teste montado no eixo de simetria testa a simetria.
+    //
+    // A mesma familia do "um teste montado na borda testa a borda", do degrau 04.
+    // E o custo foi maior que o teste: o Fold nunca confirmou o veto, e o
+    // comentario acima afirmava que sim. **O veto ao pathfinding continua de pe** —
+    // ninguem aqui planeja rota, e sair rente a uma superficie e uma reacao local
+    // e sem memoria. O que era falso era este jogo ser prova dele.
+    Pasture pasture(Dog{{100.0f, 200.0f}}, {Sheep{{140.0f, 203.0f}}},
                     {Obstacle{{300.0f, 200.0f}, kTreeRadius}});
 
-    run(pasture, Command{{1.0f, 0.0f}, true}, 600);
-    const Vec2 stuck = pasture.sheep(0).position;
+    run(pasture, Command{{1.0f, 0.0f}, true}, 1200);
 
-    run(pasture, Command{{1.0f, 0.0f}, true}, 120);
+    // Ela passou do outro lado, em vez de encalhar antes.
+    EXPECT_GT(pasture.sheep(0).position.x, 300.0f);
 
-    EXPECT_NEAR(pasture.sheep(0).position.x, stuck.x, 1.0f);
+    // E o arco e MAIS LARGO que o de antes do 05e: evitar antes de encostar leva
+    // a `y = 260`, enquanto a correcao pelo `pushOut` a fazia raspar o tronco.
+    // Faz sentido — ela nunca chega perto o bastante para raspar.
+    EXPECT_GT(pasture.sheep(0).position.y, 240.0f);
 }
 
 // --- a pergunta do GRUPO (degrau 04) ---

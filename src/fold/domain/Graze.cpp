@@ -1,16 +1,6 @@
 #include "fold/domain/Graze.h"
 
-#include <cmath>
-
-#include "fold/domain/Dog.h" // kStep
-
 namespace fold::domain {
-
-void graze(Sheep& sheep)
-{
-    sheep.wander += sheep.wanderTurn * kStep;
-    sheep.position += Vec2{std::cos(sheep.wander), std::sin(sheep.wander)} * (kGrazeSpeed * kStep);
-}
 
 Sheep grazing(const Vec2 position, const std::size_t index)
 {

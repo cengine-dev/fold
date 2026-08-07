@@ -15,12 +15,45 @@ namespace fold::domain {
 /// Ha um so por enquanto, e nao cinco: um campo que ninguem le e a antecipacao
 /// que a casa cobra das libs. Os proximos nascem com o comportamento que os
 /// consultar — a sociabilidade com o "agrupar", a coragem com o contagio.
+/// Ate onde ela ENXERGA.
+///
+/// O filtro de percepcao usa este raio, e nada fora dele chega ao cerebro.
+///
+/// # Ele tem um piso, e ele nao e opcional
+///
+/// Ha DOIS portoes agora: o que ela ve, e o alcance de cada ameaca. Se a vista for
+/// menor que o maior alcance que a assusta (`kWolfMenace`, 82), o lobo entra no
+/// alcance dele **sem nunca entrar no campo de visao dela** — e ela nao foge, sem
+/// que nada acuse o erro. Ha teste so para esta desigualdade.
+inline constexpr float kSheepSight = 140.0f;
+
+/// Quantas alternativas ela considera antes de desistir de se mexer.
+///
+/// # E o que faz o desvio TERMINAR
+///
+/// O cerebro propoe um movimento, verifica se ele e valido e corrige — e uma
+/// correcao pode jogar dentro de outro obstaculo, o que pede outra volta. Sem
+/// orcamento isso e um laco sem fim, e a quina da cerca e o caso real: ali **nao
+/// existe** movimento valido, e nenhuma regra, por mais esperta, encontra um.
+///
+/// O orcamento e atributo dela e nao constante do laco por escolha: "quanta
+/// insistencia esta ovelha tem" e uma caracteristica, do mesmo tipo que a
+/// vista e o temperamento — e assim a terminacao e estrutural em vez de ser
+/// esperanca de quem escreveu a regra.
+inline constexpr int kSheepAttempts = 3;
+
 struct Temperament
 {
     /// Multiplica o alcance PERCEBIDO de uma ameaca. Menor que 1, ela deixa o
     /// cao chegar mais perto (a "ovelha temperamental" que o plano previu como
     /// escalada de fase); maior que 1, ela dispara antes.
     float alertness = 1.0f;
+
+    /// Ate onde ela enxerga. Ver `kSheepSight` — inclusive o piso que ele tem.
+    float sight = kSheepSight;
+
+    /// Quanta insistencia ela tem para achar por onde passar. Ver `kSheepAttempts`.
+    int attempts = kSheepAttempts;
 };
 
 /// Quanto uma ovelha ocupa. Constante do JOGO, e nao campo da ovelha: o escopo
@@ -28,6 +61,28 @@ struct Temperament
 /// vezes. Ele ganha leitor no degrau 03, com a separacao — mas ja nasce aqui
 /// porque a fuga precisa saber de onde ela sai.
 inline constexpr float kSheepRadius = 9.0f;
+
+/// # Como a ovelha resolve estar onde nao pode estar
+///
+/// Quanto do empurrao ela absorve, por tipo de vizinho. Estes numeros eram, ate o
+/// degrau 05d, *consequencia de qual funcao o `Pasture` chamava com quais
+/// argumentos* — a politica existia, mas nao havia onde le-la nem onde discordar
+/// dela. Agora ela mora aqui, com quem cede.
+///
+/// **Contra outra ovelha, metade cada.** Nenhuma das duas tem prioridade sobre a
+/// outra, e um empurrao simetrico e o unico que nao depende de quem chegou
+/// primeiro na lista.
+inline constexpr float kSheepYieldsToSheep = 0.5f;
+
+/// **Contra arvore, pedra ou mourao, ela sai inteira.** O solido nao cede coisa
+/// nenhuma — e a mesma razao pela qual eles sao a restricao DURA do passo, e a
+/// razao de nao existir `kTreeYieldsTo*`: a arvore nao e um ator.
+inline constexpr float kSheepYieldsToSolid = 1.0f;
+
+/// E nao ha `kSheepYieldsToDog`, de proposito: **o cao nao e solido para a
+/// ovelha**. Ela nunca e empurrada por ele, so foge dele — e a fronteira-titulo
+/// inteira do jogo esta nessa ausencia. Quem cede naquele encontro e o cao, e o
+/// numero esta na `Dog.h`.
 
 /// A velocidade da fuga, e ela e CONSTANTE — nao acelera quando o cao chega
 /// perto.

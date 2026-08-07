@@ -23,6 +23,7 @@ using fold::domain::Command;
 using fold::domain::Dog;
 using fold::domain::grazing;
 using fold::domain::kMaxStamina;
+using fold::domain::kDogRadius;
 using fold::domain::kRockRadius;
 using fold::domain::kSheepRadius;
 using fold::domain::kTreeRadius;
@@ -67,7 +68,6 @@ constexpr float kScale = 1.0f;
 constexpr float kFieldX = 40.0f;
 constexpr float kFieldY = 110.0f;
 
-constexpr float kDogRadius = 11.0f;
 
 [[nodiscard]] float screenX(float unitsX)
 {

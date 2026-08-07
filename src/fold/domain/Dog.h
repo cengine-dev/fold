@@ -23,6 +23,36 @@ inline constexpr float kStep = 1.0f / 60.0f;
 
 inline constexpr float kMaxStamina = 100.0f;
 
+/// Quanto o cao ocupa. Constante do JOGO, como o raio da ovelha — ele existe para
+/// o cao ser BLOQUEADO, e nao para empurrar: o cao nunca move nada.
+///
+/// # Ele morava escondido, e o dono viu
+///
+/// Ate o degrau 05d esta constante vivia no namespace anonimo do `Pasture.cpp`,
+/// e era o UNICO raio do jogo que nao morava com o dono — a ovelha, o lobo, a
+/// arvore e o mourao sempre declararam o seu no proprio arquivo.
+///
+/// Nao era so desarrumacao. Por ser privada, a cena nao conseguia importa-la e
+/// **redeclarou o numero**: o cao do dominio e o cao desenhado eram dois caes que
+/// coincidiam porque alguem digitou `11.0f` duas vezes. E o anti-padrao que o
+/// `Field.h` registra por escrito, e ele ia cobrar no degrau 07 — o alcance e o
+/// tamanho do cao sao candidatos a aprimoramento, e os dois se separariam em
+/// silencio na primeira melhoria.
+inline constexpr float kDogRadius = 11.0f;
+
+/// # Como o cao resolve estar onde nao pode estar
+///
+/// **Ele cede INTEIRO, sempre e para todo mundo** — ovelha, arvore, pedra e
+/// mourao. Nunca empurra nada.
+///
+/// Isto nao e detalhe de colisao: e a fronteira-titulo do jogo. O cao move o
+/// rebanho pela PRESENCA e nunca pelo contato, e essa e a frase que o jogo inteiro
+/// existe para sustentar. Ela vivia como uma escolha de argumentos dentro do
+/// `Pasture` — `pushOut(m_dog.position, ...)` e nunca o contrario —, o que
+/// significa que o dia em que alguem trocasse a ordem por engano, nada avisaria.
+inline constexpr float kDogYieldsToSheep = 1.0f;
+inline constexpr float kDogYieldsToSolid = 1.0f;
+
 /// Vida e defesa nascem no degrau 05, e nao antes: o leitor delas e o LOBO, que e
 /// quem morde. Campo que ninguem le e a antecipacao que a casa cobra das libs.
 inline constexpr float kMaxHealth = 100.0f;

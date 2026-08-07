@@ -55,6 +55,19 @@ constexpr Vec2& operator-=(Vec2& v, Vec2 other)
     return v.x * v.x + v.y * v.y;
 }
 
+/// Produto escalar.
+///
+/// Ele entra no degrau 05d, com quem o usa: **"este movimento entra na cerca?"**
+/// e um sinal, e nada mais. Positivo, a direcao se afasta da superficie; negativo,
+/// ela entra nela; zero, corre rente.
+///
+/// E ele reforca o argumento do degrau 10: a `contact()` devolve `Vec2 normal`, e
+/// uma normal so serve para quem consegue perguntar de que lado ela aponta.
+[[nodiscard]] constexpr float dot(Vec2 a, Vec2 b)
+{
+    return a.x * b.x + a.y * b.y;
+}
+
 [[nodiscard]] inline float length(Vec2 v)
 {
     return std::sqrt(lengthSquared(v));
