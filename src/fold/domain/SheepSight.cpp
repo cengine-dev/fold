@@ -61,7 +61,14 @@ void look(const Sheep& sheep, const World& world, std::vector<Seen>& into)
 
         if (withinSight(sheep.position, sight, other.position, kSheepRadius))
         {
-            into.push_back(Seen{other.position, kSheepRadius, Role::Kin});
+            // O posto nao vale para `Kin` (fica no padrao); o que ela publica e o
+            // `heading`, e ele e o ultimo campo — ver a nota na `Seen`.
+            Seen kin;
+            kin.position = other.position;
+            kin.radius = kSheepRadius;
+            kin.role = Role::Kin;
+            kin.heading = other.bolting;
+            into.push_back(kin);
         }
     }
 

@@ -57,6 +57,19 @@ enum class Role
 };
 
 /// Uma coisa percebida, ja com o papel que ela tem para quem a percebeu.
+///
+/// # Os campos sao lidos POR PAPEL, e a ordem deles nao e livre
+///
+/// `radius` e alcance para uma ameaca, corpo para um solido e roubo de atencao
+/// para uma presa. `rank` e `heading` so valem para ameaca e para `Kin`.
+///
+/// **Campo novo entra no FIM.** O `heading` nasceu no meio, entre `role` e
+/// `rank`, e a inicializacao posicional aceitou calada: `Seen{p, r, role,
+/// kWolfRank}` passou a construir `heading{1, 0}` e a deixar o posto em zero — o
+/// degrau 05g inteiro parou de funcionar, e o compilador nao disse uma palavra.
+///
+/// Dois testes caíram e apontaram para o lugar certo. Sem eles, seria um jogo em
+/// que o lobo deixou de ter prioridade e ninguem saberia por que.
 struct Seen
 {
     Vec2  position = {};
@@ -86,6 +99,17 @@ struct Seen
     /// Os valores moram com quem os tem — `kDogRank` na `Dog.h`, `kWolfRank` na
     /// `Wolf.h` —, e nao aqui: este arquivo nao sabe o que e um lobo.
     int rank = 0;
+
+    /// Para um `Kin`: **para onde ela esta disparando**, ou nulo se nao esta.
+    ///
+    /// E o que o contagio de susto le (degrau 05i). Uma ovelha que ve a vizinha
+    /// sair correndo nao sabe do que ela esta fugindo — sabe so que ela esta indo
+    /// para algum lugar, e vai junto.
+    ///
+    /// **So e preenchido por quem viu a ameaca com os proprios olhos.** Quem
+    /// disparou por contagio nao contagia mais ninguem — e o que impede o panico
+    /// de se auto-alimentar num rebanho parado, sem ameaca nenhuma.
+    Vec2 heading = {};
 };
 
 /// O que existe no pasto, sem dono e sem opiniao.

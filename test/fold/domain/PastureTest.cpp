@@ -889,3 +889,60 @@ TEST(PastureTest, ASheepWalkingIntoAStandingDogPUSHESHim)
         }
     }
 }
+
+// --- degrau 05i: o susto anda, e PARA ---
+
+TEST(PastureTest, ThePanicDIESOut_ItDoesNotFeedItself)
+{
+    // ESTE e o teste que o degrau 05i existe para escrever, e ele mede a coisa que
+    // um contagio de susto erra por padrao.
+    //
+    // Se quem dispara por contagio contagiasse tambem, duas ovelhas se assustariam
+    // uma a outra para sempre: A corre porque B corre, B corre porque A corre, e
+    // nao ha ameaca nenhuma no campo. O panico vira um estado ABSORVENTE, e o
+    // rebanho nunca mais pasta.
+    //
+    // Aqui nao ha cao no alcance nem lobo nenhum: so uma ovelha que comeca
+    // disparando, do nada. Em pouco tempo o pasto tem de voltar ao silencio.
+    std::vector<Sheep> flock{fold::domain::grazing({500.0f, 300.0f}, 0),
+                             fold::domain::grazing({530.0f, 300.0f}, 1),
+                             fold::domain::grazing({560.0f, 300.0f}, 2),
+                             fold::domain::grazing({590.0f, 300.0f}, 3)};
+
+    flock[0].bolting = {0.0f, 1.0f}; // uma delas, sozinha, sai correndo
+
+    Pasture pasture(Dog{{2000.0f, 300.0f}}, flock);
+
+    // Um passo: o susto pega a vizinha (um salto), e ela NAO passa adiante.
+    pasture.step(Command{});
+
+    run(pasture, Command{}, 120);
+
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        EXPECT_FLOAT_EQ(pasture.sheep(i).bolting.x, 0.0f) << "a ovelha " << i << " ainda alarma";
+        EXPECT_FLOAT_EQ(pasture.sheep(i).bolting.y, 0.0f) << "a ovelha " << i << " ainda alarma";
+    }
+}
+
+TEST(PastureTest, ANeighbourWhoNEVERSawTheWolfRunsToo)
+{
+    // O contagio no jogo inteiro: a que esta perto do lobo o ve e dispara; a
+    // vizinha, longe demais para enxergar a ameaca, corre junto assim mesmo.
+    //
+    // O cenario tem de CONTER a distincao — a segunda ovelha esta fora do alcance
+    // do lobo (82) e dentro do alcance do susto (55). Sem isso o teste mediria a
+    // fuga comum, e passaria por nada.
+    const float safe = 560.0f + kSheepFleeSpeed; // bem fora do alcance do lobo
+
+    Pasture pasture(Dog{{2000.0f, 300.0f}},
+                    {fold::domain::grazing({560.0f, 300.0f}, 0),
+                     fold::domain::grazing({safe, 300.0f}, 1)},
+                    {}, Pen{}, {fold::domain::stalking({500.0f, 300.0f}, 0)});
+
+    const float before = pasture.sheep(1).position.x;
+    run(pasture, Command{}, 30);
+
+    EXPECT_GT(pasture.sheep(1).position.x, before + 10.0f)
+        << "a vizinha ficou parada enquanto a outra fugia do lobo";
+}

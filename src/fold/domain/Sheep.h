@@ -97,6 +97,17 @@ inline constexpr float kSheepRadius = 9.0f;
 /// perde terreno, correr ganha.
 inline constexpr float kSheepFleeSpeed = 70.0f;
 
+/// De quao longe a disparada de uma vizinha assusta.
+///
+/// Menor que a vista (140): uma ovelha correndo do outro lado do pasto e uma
+/// coisa que ela VE, e nao uma coisa que a tira do lugar. Se fosse igual, um
+/// susto atravessaria o campo inteiro e o rebanho viraria um interruptor.
+///
+/// O `alertness` multiplica este alcance tambem, e nao so o das ameacas — uma
+/// ovelha arisca dispara antes E se contagia de mais longe. Sao a mesma
+/// caracteristica, entao nao viram dois numeros.
+inline constexpr float kStartleReach = 55.0f;
+
 /// Uma ovelha: onde ela esta.
 ///
 /// Nao ha velocidade aqui, e isso e escolha. A ovelha nao tem inercia — ela foge
@@ -123,6 +134,14 @@ struct Sheep
     /// pasta enquanto foge.
     float wander = 0.0f;
     float wanderTurn = 0.0f;
+
+    /// Para onde ela esta disparando de uma ameaca que ELA viu — nulo quando nao
+    /// esta fugindo, ou quando esta fugindo por contagio.
+    ///
+    /// E a unica coisa que uma ovelha publica para as outras, e a razao de ela
+    /// existir e o contagio de susto (degrau 05i). Quem dispara por contagio
+    /// **nao** preenche isto: o susto anda UM SALTO, e nao vira corrente.
+    Vec2 bolting = {};
 
     /// Com que numeros o cerebro decide por esta ovelha. Ver `SheepBrain.h`.
     Temperament temperament;

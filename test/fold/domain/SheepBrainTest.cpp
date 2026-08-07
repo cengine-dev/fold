@@ -20,6 +20,7 @@ using fold::domain::kGrazeSpeed;
 using fold::domain::kWolfRank;
 using fold::domain::kSheepFleeSpeed;
 using fold::domain::kSheepRadius;
+using fold::domain::kStartleReach;
 using fold::domain::kTreeRadius;
 using fold::domain::kStep;
 using fold::domain::length;
@@ -62,6 +63,18 @@ constexpr float kStride = kSheepFleeSpeed * kStep;
 [[nodiscard]] Seen dogAt(const Vec2 where)
 {
     return Seen{where, 60.0f, Role::Threat, kDogRank};
+}
+
+/// Uma vizinha DISPARANDO para `heading`. O `Kin` nao usa posto, e o `heading` e
+/// o ultimo campo da `Seen` — ver a nota la, e o defeito que ela registra.
+[[nodiscard]] Seen bolting(const Vec2 where, const Vec2 heading)
+{
+    Seen kin;
+    kin.position = where;
+    kin.radius = kSheepRadius;
+    kin.role = Role::Kin;
+    kin.heading = heading;
+    return kin;
 }
 
 [[nodiscard]] Seen wolfAt(const Vec2 where)
@@ -619,4 +632,126 @@ TEST(SheepBrainTest, AKinIsAvoided_ButNotFEARED)
 
     // Sem ameaca nenhuma, uma vizinha encostada nao a tira do pasto.
     EXPECT_EQ(decide(sheep, seeing(neighbour)).behaviour, Behaviour::Grazing);
+}
+
+// --- degrau 05i: o contagio de susto ---
+
+TEST(SheepBrainTest, SheBoltsBecauseANeighbourDID)
+{
+    const Sheep             sheep{{500.0f, 300.0f}};
+    const std::vector<Seen> neighbour{bolting({520.0f, 300.0f}, {0.0f, 1.0f})};
+
+    const auto decision = decide(sheep, seeing(neighbour));
+
+    EXPECT_EQ(decision.behaviour, Behaviour::Startled);
+    EXPECT_NEAR(length(decision.move), kStride, 1e-4f); // na mesma velocidade da fuga
+}
+
+TEST(SheepBrainTest, SheGoesTheSAMEWayAsHer_NotTOWARDSHer)
+{
+    // A distincao que protege o achado do degrau 03.
+    //
+    // Correr NA DIRECAO da vizinha aproximaria o rebanho de graca, e a coesao
+    // deixaria de ser comprada com DISTANCIA pelo jogador — a terceira regra dos
+    // boids entrando pela porta dos fundos, no ultimo degrau da serie.
+    //
+    // Correr no MESMO SENTIDO que ela mantem a distancia entre as duas, e so
+    // aparece no susto. Isso e alinhamento, e nao coesao.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    // A vizinha esta a LESTE e dispara para o NORTE.
+    const std::vector<Seen> neighbour{bolting({530.0f, 300.0f}, {0.0f, 1.0f})};
+
+    const auto decision = decide(sheep, seeing(neighbour));
+
+    EXPECT_NEAR(decision.move.x, 0.0f, 1e-4f); // nao vai para o lado dela
+    EXPECT_GT(decision.move.y, 0.0f);          // vai para onde ela vai
+}
+
+TEST(SheepBrainTest, SEEINGBeatsHearingABOUT)
+{
+    // A arbitragem continua por ordem, e esta e a segunda linha dela. Se ha ameaca
+    // no alcance, o que as vizinhas estao fazendo nem entra na conta.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> both{dogAt({460.0f, 300.0f}),                  // empurra para LESTE
+                                 bolting({520.0f, 300.0f}, {0.0f, 1.0f})}; // e ela corre para o NORTE
+
+    const auto decision = decide(sheep, seeing(both));
+
+    EXPECT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_GT(decision.move.x, 0.0f);
+    EXPECT_NEAR(decision.move.y, 0.0f, 1e-4f) << "a vizinha entortou a fuga dela";
+}
+
+TEST(SheepBrainTest, TheStartledOneDoesNotStartleANYONEELSE)
+{
+    // **A regra do salto unico**, e ela e a razao de o `bolting` existir separado
+    // do comportamento.
+    //
+    // Sem isto, duas ovelhas se assustariam uma a outra para sempre num pasto
+    // vazio: A dispara porque B disparou, B continua disparando porque A esta
+    // disparando, e nao ha ameaca nenhuma no campo. O panico vira um estado
+    // absorvente.
+    const Sheep             sheep{{500.0f, 300.0f}};
+    const std::vector<Seen> neighbour{bolting({520.0f, 300.0f}, {0.0f, 1.0f})};
+
+    const auto decision = decide(sheep, seeing(neighbour));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Startled);
+    EXPECT_FLOAT_EQ(decision.bolting.x, 0.0f);
+    EXPECT_FLOAT_EQ(decision.bolting.y, 0.0f);
+}
+
+TEST(SheepBrainTest, WhoSEESThePeril_DoesPublishIt)
+{
+    // A outra metade: quem viu com os proprios olhos publica a direcao, e e dela
+    // que o susto se espalha. E ela publica a INTENCAO, e nao o que sobrou depois
+    // de desviar de um tronco — as vizinhas se contagiam do medo, e nao da arvore.
+    const Sheep             sheep{{540.0f, 300.0f}};
+    const std::vector<Seen> dog{dogAt({500.0f, 300.0f})};
+
+    const auto decision = decide(sheep, seeing(dog));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(decision.bolting.x, 1.0f, 1e-4f);
+    EXPECT_NEAR(length(decision.bolting), 1.0f, 1e-4f);
+}
+
+TEST(SheepBrainTest, ANeighbourTooFarIsSomethingSheJustWATCHES)
+{
+    // O alcance do susto e MENOR que a vista (55 contra 140). Uma ovelha correndo
+    // do outro lado do pasto e uma coisa que ela ve, e nao uma coisa que a tira do
+    // lugar — senao um susto atravessaria o campo e o rebanho viraria um
+    // interruptor.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> near{bolting({500.0f + kStartleReach - 5.0f, 300.0f}, {0.0f, 1.0f})};
+    const std::vector<Seen> far{bolting({500.0f + kStartleReach + 5.0f, 300.0f}, {0.0f, 1.0f})};
+
+    EXPECT_EQ(decide(sheep, seeing(near)).behaviour, Behaviour::Startled);
+    EXPECT_EQ(decide(sheep, seeing(far)).behaviour, Behaviour::Grazing);
+}
+
+TEST(SheepBrainTest, ASkittishSheepCatchesFrightFromFARTHER)
+{
+    // O `alertness` vale para os dois alcances, e nao so para o das ameacas: uma
+    // ovelha arisca dispara antes E se contagia de mais longe. E a mesma
+    // caracteristica, entao nao vira dois numeros.
+    Sheep skittish{{500.0f, 300.0f}};
+    skittish.temperament.alertness = 2.0f;
+
+    const std::vector<Seen> far{bolting({500.0f + kStartleReach + 5.0f, 300.0f}, {0.0f, 1.0f})};
+
+    EXPECT_EQ(decide(skittish, seeing(far)).behaviour, Behaviour::Startled);
+}
+
+TEST(SheepBrainTest, AQuietNeighbourIsNotAnAlarm)
+{
+    // Uma vizinha parada e so uma vizinha: `Kin` continua sendo evitada, e nao
+    // temida nem seguida.
+    const Sheep             sheep{{500.0f, 300.0f}};
+    const std::vector<Seen> calm{bolting({520.0f, 300.0f}, {})};
+
+    EXPECT_EQ(decide(sheep, seeing(calm)).behaviour, Behaviour::Grazing);
 }

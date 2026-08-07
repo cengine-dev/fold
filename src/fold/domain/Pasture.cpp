@@ -80,6 +80,7 @@ Pasture::Report Pasture::step(const Command& command)
 
         sheep.position += decision.move;
         sheep.wander = decision.wander;
+        sheep.bolting = decision.bolting;
     }
 
     // 3. E O CAO CEDE A QUEM ANDOU PARA CIMA DELE.

@@ -101,8 +101,61 @@ Decision decide(const Sheep& sheep, const Perception& around)
 
         // A deriva NAO avanca enquanto ela foge: ela volta a pastar de onde
         // parou, e o desempate do `viable()` fica estavel durante a corrida.
-        return {Behaviour::Fleeing, viable(sheep.position, wanted, kSheepRadius, around, sheep.wander, attempts),
-                sheep.wander};
+        // E ela PUBLICA a direcao — a intencao, e nao o que sobrou dela depois de
+        // desviar de um tronco. As vizinhas se contagiam do medo dela, e nao da
+        // arvore que estava no caminho.
+        return {Behaviour::Fleeing,
+                viable(sheep.position, wanted, kSheepRadius, around, sheep.wander, attempts),
+                sheep.wander, normalized(away)};
+    }
+
+    // # NAO VIU NADA, MAS A VIZINHA DISPAROU (degrau 05i)
+    //
+    // A arbitragem continua por ORDEM, e esta e a segunda linha dela: **ver ganha
+    // de ouvir falar**. Se ha ameaca no alcance ela foge do que viu, e o que as
+    // vizinhas estao fazendo nao entra na conta.
+    //
+    // A direcao e a soma das disparadas das vizinhas, em unitarios e sem peso —
+    // a mesma regra da fuga. Ela nao sabe do que estao fugindo; sabe so para onde
+    // estao indo, e vai junto.
+    //
+    // **Isso e alinhamento, e nao coesao.** Ir na direcao da vizinha aproximaria
+    // o rebanho de graca e desfaria o achado do degrau 03 (*a coesao e comprada
+    // com DISTANCIA, pelo jogador*). Ir na MESMA direcao que ela mantem a
+    // distancia entre as duas e so aparece no susto.
+    Vec2 along;
+    int  bolting = 0;
+
+    for (std::size_t i = 0; i < around.count; ++i)
+    {
+        const Seen& thing = around.seen[i];
+        if (thing.role != Role::Kin || lengthSquared(thing.heading) == 0.0f)
+        {
+            continue; // nao e vizinha, ou nao esta disparando
+        }
+
+        const float reach = kStartleReach * sheep.temperament.alertness;
+        if (lengthSquared(sheep.position - thing.position) >= reach * reach)
+        {
+            continue; // longe demais para o susto pegar
+        }
+
+        along += normalized(thing.heading);
+        ++bolting;
+    }
+
+    if (bolting > 0)
+    {
+        const Vec2 wanted = normalized(along) * (kSheepFleeSpeed * kStep);
+
+        // A deriva NAO avanca, como na fuga: ela volta a pastar de onde parou.
+        //
+        // E o `bolting` sai VAZIO. Quem disparou por contagio nao contagia mais
+        // ninguem — o susto anda um salto, e nao vira corrente. Sem isto, duas
+        // ovelhas se assustariam uma a outra para sempre num pasto vazio.
+        return {Behaviour::Startled,
+                viable(sheep.position, wanted, kSheepRadius, around, sheep.wander, attempts),
+                sheep.wander, {}};
     }
 
     // Silencio: ela pasta. Gira um pouco a direcao e anda um pingo nela — e
@@ -110,7 +163,8 @@ Decision decide(const Sheep& sheep, const Perception& around)
     const float wander = sheep.wander + sheep.wanderTurn * kStep;
     const Vec2  wanted = Vec2{std::cos(wander), std::sin(wander)} * (kGrazeSpeed * kStep);
 
-    return {Behaviour::Grazing, viable(sheep.position, wanted, kSheepRadius, around, wander, attempts), wander};
+    return {Behaviour::Grazing, viable(sheep.position, wanted, kSheepRadius, around, wander, attempts),
+            wander, {}};
 }
 
 } // namespace fold::domain

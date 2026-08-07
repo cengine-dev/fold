@@ -16,8 +16,9 @@ namespace fold::domain {
 /// que o compilador nao pega.
 enum class Behaviour
 {
-    Grazing, ///< ninguem por perto: ela pasta
-    Fleeing, ///< ha ameaca no alcance: ela corre
+    Grazing,  ///< ninguem por perto: ela pasta
+    Fleeing,  ///< ha ameaca no alcance: ela corre, e sabe do que
+    Startled, ///< nao viu nada, mas a vizinha disparou: ela vai junto
 };
 
 /// A decisao: QUAL comportamento, o deslocamento dele, e a fase nova da deriva.
@@ -48,6 +49,14 @@ struct Decision
     /// o que faz a ovelha voltar a pastar de onde parou, e o que torna o desempate
     /// do `decide()` estavel enquanto ela corre.
     float wander = 0.0f;
+
+    /// O que ela PUBLICA para as vizinhas: a direcao em que esta disparando de uma
+    /// ameaca que viu. Nulo em `Grazing` e — de proposito — tambem em `Startled`.
+    ///
+    /// **Este zero e a regra do salto unico.** Quem disparou por contagio nao
+    /// contagia ninguem, e sem isso duas ovelhas se assustariam uma a outra para
+    /// sempre, num pasto vazio.
+    Vec2 bolting = {};
 };
 
 /// O cerebro da ovelha.
