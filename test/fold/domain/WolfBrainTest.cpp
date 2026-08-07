@@ -1,15 +1,20 @@
+#include <cmath>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "fold/domain/Dog.h" // kStep
+#include "fold/domain/Obstacle.h" // kTreeRadius
 #include "fold/domain/WolfBrain.h"
 #include "fold/domain/WolfSight.h"
 
 using fold::domain::Dog;
 using fold::domain::hunt;
 using fold::domain::kStep;
+using fold::domain::kTreeRadius;
 using fold::domain::kWolfDistraction;
+using fold::domain::kWolfRadius;
+using fold::domain::stalking;
 using fold::domain::kWolfSpeed;
 using fold::domain::length;
 using fold::domain::Perception;
@@ -235,22 +240,50 @@ TEST(WolfBrainTest, ItMovesAtItsOwnSpeed_TowardsThePrey)
     EXPECT_GT(chase.move.y, 0.0f);
 }
 
-TEST(WolfBrainTest, ItDoesNotSeeSOLIDS_AndThatIsTheDEBTOfThisStep)
+TEST(WolfBrainTest, ItGoesAROUNDASolid_AndTheOldTestDidNotDoItsJob)
 {
-    // O lobo anda reto e entra na arvore; quem o tira e o `Pasture`, depois. E
-    // **exatamente o estado em que a ovelha estava antes do degrau 05d**, quando a
-    // direcao dela era o residuo de um empurrao.
+    // # Um teste que existia para cair, e nao caiu
     //
-    // Preservado de proposito — o 05f prometeu nao mexer em comportamento. O teste
-    // existe para que a divida seja uma AUSENCIA ESCRITA, e nao silenciosa: no dia
-    // em que alguem der olhos ao lobo, este teste cai e obriga a decisao.
+    // No degrau 05f havia aqui um `ItDoesNotSeeSOLIDS_AndThatIsTheDEBTOfThisStep`,
+    // escrito para **cair no dia em que alguem desse olhos ao lobo** e obrigar a
+    // decisao. Esse dia chegou no 05f-b, e ele passou verde.
+    //
+    // A razao: ele montava uma percepcao so com presas. Nunca houve um solido nela
+    // para o lobo ignorar — ele afirmava a ausencia de um comportamento numa cena
+    // onde o comportamento nao tinha como aparecer.
+    //
+    // > **Um teste que descreve uma divida precisa CONTER a divida.**
+    //
+    // Mesma familia do "verde depois de acrescentar nao e verde por causa do que se
+    // acrescentou" (05b) e do "um teste montado no eixo de simetria testa a
+    // simetria" (05e). Tres formas do mesmo erro: o cenario nao continha o que a
+    // afirmacao dizia medir.
     const Wolf wolf{{500.0f, 200.0f}};
 
-    const std::vector<Seen> flock{prey({600.0f, 200.0f})};
+    // A presa esta bem atras da arvore, e a arvore, encostada nele.
+    const std::vector<Seen> around{prey({700.0f, 200.0f}),
+                                   Seen{{500.0f + kWolfRadius + kTreeRadius - 1.0f, 200.0f},
+                                        kTreeRadius, Role::Solid}};
 
-    const auto chase = hunt(wolf, seeing(flock));
+    const auto chase = hunt(wolf, seeing(around));
 
-    // Reto na direcao da presa, com uma arvore no caminho ou sem ela: para o
-    // cerebro dele, nao ha diferenca nenhuma.
-    EXPECT_NEAR(chase.move.y, 0.0f, 1e-4f);
+    ASSERT_TRUE(chase.found);
+    EXPECT_NEAR(chase.move.x, 0.0f, 1e-4f);     // nao entra no tronco
+    EXPECT_GT(std::abs(chase.move.y), 0.5f);    // contorna
+    EXPECT_NEAR(length(chase.move), kWolfSpeed * kStep, 1e-4f); // na velocidade cheia
+}
+
+TEST(WolfBrainTest, TwoWolvesRoundATreeOnOPPOSITESides)
+{
+    // O desempate e o `bias`, e ele existe pelo mesmo motivo pratico que a deriva
+    // da ovelha: sem numeros diferentes, dois lobos contornam sempre pelo mesmo
+    // lado e a matilha vira fila.
+    const Wolf first = stalking({500.0f, 200.0f}, 0);
+    const Wolf second = stalking({500.0f, 200.0f}, 1);
+
+    const std::vector<Seen> around{prey({700.0f, 200.0f}),
+                                   Seen{{500.0f + kWolfRadius + kTreeRadius - 1.0f, 200.0f},
+                                        kTreeRadius, Role::Solid}};
+
+    EXPECT_LT(hunt(first, seeing(around)).move.y * hunt(second, seeing(around)).move.y, 0.0f);
 }

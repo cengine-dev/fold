@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include "fold/domain/Graze.h" // grazing()
 #include "fold/domain/Obstacle.h"
 #include "fold/domain/Pen.h"
 #include "fold/domain/Wolf.h"
@@ -604,21 +605,53 @@ TEST(PastureTest, ADogThatOnlyWALKSCannotEscapeAWolf)
     EXPECT_GT(taken, 0.0f);
 }
 
-TEST(PastureTest, ATreeStopsAWolfToo)
+TEST(PastureTest, ATreeDoesNotSTOPAWolf_ItRoundsIt)
 {
-    // O QUARTO caso do veto ao pathfinding: o lobo anda em linha reta e encalha,
-    // como todo mundo. Nao ha rota, nao ha contorno — e por isso um lobo pode ser
-    // enganado por uma arvore, o que e uma tatica e nao um defeito.
-    Pasture pasture(Dog{{2000.0f, 200.0f}}, {Sheep{{700.0f, 200.0f}}},
-                    {Obstacle{{500.0f, 200.0f}, kTreeRadius}}, Pen{}, {Wolf{{300.0f, 200.0f}}});
+    // # A SEGUNDA afirmacao falsa do mesmo tipo neste arquivo
+    //
+    // Ate o degrau 05f-b havia aqui um `ATreeStopsAWolfToo` dizendo:
+    //
+    // > O QUARTO caso do veto ao pathfinding: o lobo anda em linha reta e encalha,
+    // > como todo mundo (…) um lobo pode ser enganado por uma arvore, o que e uma
+    // > tatica e nao um defeito.
+    //
+    // Ele passava — e passava porque o lobo, a arvore e a ovelha estavam TODOS em
+    // `y = 200`. O mesmo eixo de simetria que tornou falso o teste da ovelha no
+    // 05e, no mesmo arquivo, com o mesmo formato.
+    //
+    // Medido com o codigo antigo (o lobo ainda sem perceber solidos):
+    //
+    // | desalinhamento | onde o lobo parou | a ovelha |
+    // |---|---|---|
+    // | 0,0 (exato) | x=471, encalhado | **VIVA** |
+    // | 0,5 | x=1039, passou | **morta** |
+    // | 3,0 | x=1096 | **morta** |
+    //
+    // Meia unidade fora do eixo e a "tatica" nunca existiu. **Enganar um lobo com
+    // uma arvore nunca funcionou no jogo** — funcionava numa configuracao de medida
+    // nula que ninguem alcanca jogando.
+    //
+    // Este jogo nao era o terceiro caso a confirmar o veto (ver o teste da ovelha),
+    // e tampouco o quarto. **Nao era nenhum dos dois.** O veto em si continua de
+    // pe — sair rente a uma superficie e reacao local e sem memoria, e ninguem aqui
+    // planeja rota —, mas as duas evidencias que este repo oferecia eram artefatos
+    // de cenario.
+    Pasture pasture(Dog{{2000.0f, 200.0f}}, {Sheep{{700.0f, 203.0f}}},
+                    {Obstacle{{500.0f, 200.0f}, kTreeRadius}}, Pen{},
+                    {fold::domain::stalking({300.0f, 203.0f}, 0)});
 
-    for (int i = 0; i < 300; ++i)
+    for (int i = 0; i < 600; ++i)
     {
         pasture.step(Command{});
+
+        const float gap = length(pasture.wolves()[0].position - Vec2{500.0f, 200.0f});
+        ASSERT_GE(gap, kTreeRadius + fold::domain::kWolfRadius - 1e-3f)
+            << "o lobo entrou no tronco no passo " << i;
     }
 
-    EXPECT_TRUE(pasture.sheep(0).alive);
-    EXPECT_LT(pasture.wolves()[0].position.x, 500.0f);
+    // Ele contornou e chegou na ovelha. A arvore atrasa; nao protege.
+    EXPECT_GT(pasture.wolves()[0].position.x, 500.0f);
+    EXPECT_FALSE(pasture.sheep(0).alive);
 }
 
 TEST(PastureTest, TheDogCanDIE)
@@ -645,4 +678,67 @@ TEST(PastureTest, ASLEEPINGPastureReportsNothing)
 
     EXPECT_EQ(report.sheepLost, 0);
     EXPECT_FLOAT_EQ(report.damageTaken, 0.0f);
+}
+
+// --- o invariante que substituiu as guardas do lobo (degrau 05f-b) ---
+
+TEST(PastureTest, NOBODYEverEndsAStepInsideAnything)
+{
+    // ESTE teste e o que tornou seguro apagar as correcoes externas do lobo.
+    //
+    // Ate o 05f-b o passo tinha, depois de cada bicho se mover, um empurrao que o
+    // tirava das arvores e um grampeamento que o segurava na cerca. Eles pareciam
+    // rede de seguranca; medidos depois de o evitar ficar estrito, **nunca
+    // disparavam** — e o lobo nao tem mais quem o empurre, entao para ele nao eram
+    // rede de coisa nenhuma: eram codigo morto que parecia vivo.
+    //
+    // O que os substitui e a afirmacao que eles garantiam, feita direto: ninguem
+    // termina um passo dentro de nada. Se um dia o evitar tiver um buraco, e este
+    // teste que aponta para ele — e nao um empurrao mudo consertando por baixo.
+    //
+    // A cena e APERTADA de proposito: rebanho junto, quatro solidos no caminho,
+    // dois lobos, e o cao empurrando o tempo todo contra a cerca.
+    std::vector<Sheep> flock;
+    for (std::size_t i = 0; i < 7; ++i)
+    {
+        flock.push_back(fold::domain::grazing(
+            {260.0f + static_cast<float>(i % 3) * 22.0f, 60.0f + static_cast<float>(i / 3) * 22.0f}, i));
+    }
+
+    const std::vector<Obstacle> solids{Obstacle{{420.0f, 60.0f}, kTreeRadius},
+                                       Obstacle{{520.0f, 100.0f}, kTreeRadius},
+                                       Obstacle{{620.0f, 30.0f}, fold::domain::kRockRadius},
+                                       Obstacle{{700.0f, 90.0f}, fold::domain::kRockRadius}};
+
+    Pasture pasture(Dog{{180.0f, 70.0f}}, flock, solids, Pen{},
+                    {fold::domain::stalking({900.0f, 120.0f}, 0),
+                     fold::domain::stalking({900.0f, 20.0f}, 1)});
+
+    for (int i = 0; i < 60 * 40; ++i)
+    {
+        pasture.step(Command{{1.0f, -1.0f}, true}); // empurrando na diagonal, contra a cerca
+
+        for (const Wolf& wolf : pasture.wolves())
+        {
+            for (const Obstacle& solid : solids)
+            {
+                ASSERT_GE(length(wolf.position - solid.position),
+                          solid.radius + fold::domain::kWolfRadius - 1e-3f)
+                    << "lobo dentro de um solido no passo " << i;
+            }
+        }
+
+        for (const Sheep& sheep : pasture.flock())
+        {
+            if (!sheep.alive)
+            {
+                continue;
+            }
+            for (const Obstacle& solid : solids)
+            {
+                ASSERT_GE(length(sheep.position - solid.position), solid.radius + kSheepRadius - 1e-3f)
+                    << "ovelha dentro de um solido no passo " << i;
+            }
+        }
+    }
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include "fold/domain/Vec2.h"
 
 namespace fold::domain {
@@ -28,33 +30,49 @@ namespace fold::domain {
 /// *o que faz um lobo que nao ve ninguem?*
 inline constexpr float kWolfSight = 1400.0f;
 
+/// Ver `kSheepAttempts`: e o orcamento que transforma "nao ha saida" em "ele
+/// para" em vez de "o quadro trava".
+inline constexpr int kWolfAttempts = 3;
+
 struct Wolf
 {
     Vec2 position = {};
 
     /// Ate onde ele enxerga. Ver `kWolfSight` — inclusive a divida que ele carrega.
     float sight = kWolfSight;
+
+    /// Quantas alternativas ele considera antes de desistir de se mexer. Mesmo
+    /// papel do `attempts` da ovelha: e o que faz o desvio TERMINAR.
+    int attempts = kWolfAttempts;
+
+    /// O angulo que desempata para que lado contornar, quando a presa esta
+    /// exatamente atras do tronco e nao sobra componente rente.
+    ///
+    /// Precisa ser ESTAVEL (senao ele treme contra a arvore) e DIFERENTE entre
+    /// lobos (senao dois contornam sempre pelo mesmo lado e a matilha vira fila).
+    /// A ovelha usa a propria deriva para isso; o lobo nao tem uma, entao carrega
+    /// este numero. Ver `stalking()`.
+    float bias = 0.0f;
 };
+
+/// Um lobo com o desempate ja sorteado de forma DETERMINISTICA a partir do indice.
+///
+/// Sem gerador nenhum, pela mesma razao de sempre: a suite precisa poder repetir
+/// uma cena inteira. E a irma do `grazing()` das ovelhas.
+[[nodiscard]] Wolf stalking(Vec2 position, std::size_t index);
 
 inline constexpr float kWolfRadius = 12.0f;
 
-/// # Como o lobo resolve estar onde nao pode estar
+/// # E como ele resolve estar onde nao pode estar? Ele nao chega la
 ///
-/// **Contra arvore e pedra, ele cede inteiro** — a mesma restricao dura que vale
-/// para todo mundo.
-inline constexpr float kWolfYieldsToSolid = 1.0f;
-
-/// **Contra outro lobo, ele nao cede nada: dois lobos se ATRAVESSAM.**
+/// Ate o degrau 05f-b havia aqui um `kWolfYieldsToSolid` e um
+/// `kWolfYieldsToWolf`, e os dois morreram com as linhas que os liam. O lobo
+/// passou a DECIDIR sabendo onde estao as arvores e a cerca, e nada mais no passo
+/// o move — nao ha empurrao para calibrar.
 ///
-/// Este zero e a razao de este bloco existir. Ate o degrau 05d nao havia decisao
-/// nenhuma aqui — havia uma AUSENCIA: o passo 6 simplesmente nao separava lobos, e
-/// ninguem conseguia notar que isso tinha sido escolhido, muito menos discordar.
-///
-/// Continua sendo o comportamento de hoje, e continua **em aberto**: dois lobos
-/// empilhados parecem um lobo so, e o jogador nao consegue contar a ameaca que ve.
-/// Mudar isso e trocar este numero — e uma pergunta para quem joga, e nao para
-/// quem escreve.
-inline constexpr float kWolfYieldsToWolf = 0.0f;
+/// A decisao que o zero guardava — **dois lobos se atravessam** — continua de pe,
+/// e mudou de endereco: ela e a ausencia de outro lobo na percepcao dele (ver
+/// `WolfSight.h`). Quem quiser lobos solidos entre si mexe la, e nao aqui.
 
 /// A velocidade dele, e ela esta entre as outras tres de proposito:
 ///

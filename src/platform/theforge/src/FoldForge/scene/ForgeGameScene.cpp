@@ -33,6 +33,7 @@ using fold::domain::kFieldWidth;
 using fold::domain::kPostRadius;
 using fold::domain::Obstacle;
 using fold::domain::hunt;
+using fold::domain::stalking;
 using fold::domain::dead;
 using fold::domain::kMaxHealth;
 using fold::domain::kWolfRadius;
@@ -158,7 +159,10 @@ std::vector<Sheep> flock()
 /// aprender que da para atrai-lo.
 std::vector<Wolf> pack()
 {
-    return {Wolf{{1120.0f, 60.0f}}, Wolf{{1120.0f, 400.0f}}};
+    // Pelo `stalking()`, e nao por `Wolf{{...}}`: e ele que da a cada lobo um
+    // desempate diferente, para que dois nao contornem a mesma arvore sempre pelo
+    // mesmo lado e a matilha vire fila.
+    return {stalking({1120.0f, 60.0f}, 0), stalking({1120.0f, 400.0f}, 1)};
 }
 
 /// O REDIL: 150 x 120 no canto esquerdo, com um vao de 60 no lado direito —

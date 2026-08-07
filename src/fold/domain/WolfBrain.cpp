@@ -1,6 +1,7 @@
 #include "fold/domain/WolfBrain.h"
 
-#include "fold/domain/Dog.h" // kStep
+#include "fold/domain/Avoidance.h" // viable
+#include "fold/domain/Dog.h"       // kStep
 
 namespace fold::domain {
 
@@ -51,7 +52,11 @@ Hunt hunt(const Wolf& wolf, const Perception& around)
         return {}; // nao sobrou ninguem para cacar
     }
 
-    return {true, target, normalized(target - wolf.position) * (kWolfSpeed * kStep)};
+    const Vec2 wanted = normalized(target - wolf.position) * (kWolfSpeed * kStep);
+
+    // E ele DESVIA, desde o degrau 05f-b. Ate ali a direcao final dele era o
+    // residuo de um empurrao, exatamente como a da ovelha antes do 05d.
+    return {true, target, viable(wolf.position, wanted, kWolfRadius, around, wolf.bias, wolf.attempts)};
 }
 
 } // namespace fold::domain

@@ -13,19 +13,28 @@ namespace fold::domain {
 /// | uma ovelha VIVA | `Prey`, roubo = 0 (so vence por proximidade) |
 /// | o cao | `Prey`, roubo = `kWolfDistraction` |
 /// | uma ovelha morta | **nada** — quem ja morreu nao e presa |
-/// | outro lobo | nada: ele nao cede nem se importa (`kWolfYieldsToWolf` = 0) |
-/// | arvore, pedra, cerca | **nada, e isso e a divida deste degrau** |
+/// | outro lobo | **nada — e e aqui que "dois lobos se atravessam" mora** |
+/// | arvore, pedra, cerca | `Solid`, raio = o corpo (a cerca vem a parte) |
 ///
-/// # O lobo nao olha por onde anda
+/// # Dois lobos se atravessam, e esta ausencia e a decisao
 ///
-/// Ele nao percebe solido nenhum. Anda reto na direcao da presa, entra na arvore e
-/// o `Pasture` o expulsa depois — que e **exatamente o estado em que a ovelha
-/// estava antes do degrau 05d**, quando a direcao dela era o residuo de um
-/// empurrao em vez de uma decisao.
+/// Ate o degrau 05f-b isso era um `kWolfYieldsToWolf = 0.0f` no `Wolf.h`, lido por
+/// um laco que multiplicava um empurrao por zero. Agora o lobo decide o proprio
+/// caminho, e a travessia e simplesmente **nao colocar o vizinho na lista**.
 ///
-/// Isto esta preservado de proposito: o 05f prometeu nao mexer em comportamento.
-/// Mas agora e uma **ausencia escrita** em vez de uma ausencia silenciosa, e da
-/// para discordar dela — que e a unica diferenca que importa.
+/// Continua sendo uma pergunta em aberto, e continua sendo de quem joga: dois
+/// lobos empilhados parecem um lobo so, e o jogador nao consegue contar a ameaca
+/// que ve. Mudar isso e uma linha aqui — `Role::Solid` para o vizinho —, e nao um
+/// numero de calibragem em outro arquivo.
+///
+/// # Ele olha por onde anda desde o 05f-b, e ate ali nao olhava
+///
+/// Antes disso ele andava reto na direcao da presa, entrava na arvore, e o
+/// `Pasture` o expulsava depois — **exatamente o estado em que a ovelha estava
+/// antes do 05d**, quando a direcao dela era o residuo de um empurrao.
+///
+/// Medido: em 1800 passos de uma cena apertada, a correcao externa disparava 118
+/// vezes para o lobo e ZERO para a ovelha. O empurrao era o volante dele.
 void look(const Wolf& wolf, const World& world, std::vector<Seen>& into);
 
 } // namespace fold::domain

@@ -106,6 +106,18 @@ Pasture::Report Pasture::step(const Command& command)
         }
     }
 
+    // E a passada dos solidos SOBREVIVE, mas mudou de dono: ela nao existe mais
+    // para consertar a decisao da ovelha — o cerebro dela ja decide sabendo onde
+    // estao as arvores, e medido em 3600 passos isto nunca disparou por causa
+    // dele.
+    //
+    // Ela existe para consertar a SEPARACAO logo acima, que e a unica coisa no
+    // passo que ainda move uma ovelha sem ela ter escolhido: duas se acomodando
+    // podem empurrar uma para dentro de um tronco. E a mesma razao que sempre pos
+    // os obstaculos por ultimo — so que agora ela e a UNICA razao.
+    //
+    // Ela morre no degrau 05h, junto com a separacao, quando `Kin` entrar na
+    // percepcao e a ovelha passar a evitar a vizinha em vez de ser acomodada.
     for (Sheep& sheep : m_flock)
     {
         if (!sheep.alive)
@@ -129,7 +141,7 @@ Pasture::Report Pasture::step(const Command& command)
     {
         look(wolf, world, m_seen);
 
-        const Hunt chase = hunt(wolf, Perception{m_seen.data(), m_seen.size()});
+        const Hunt chase = hunt(wolf, Perception{m_seen.data(), m_seen.size(), world.fence});
         if (!chase.found)
         {
             continue; // nao sobrou ninguem para cacar
@@ -137,26 +149,19 @@ Pasture::Report Pasture::step(const Command& command)
 
         wolf.position += chase.move;
 
-        // A arvore segura o lobo como segura qualquer um: ele cede inteiro.
-        for (const Obstacle& obstacle : m_obstacles)
-        {
-            wolf.position += nudgeOut(wolf.position, kWolfRadius,
-                                      Circle{obstacle.position, obstacle.radius}, kWolfYieldsToSolid);
-        }
-
-        // E OUTRO LOBO nao o segura, porque `kWolfYieldsToWolf` e zero: dois lobos
-        // se atravessam. Ate o degrau 05d isso era uma AUSENCIA — o passo
-        // simplesmente nao tinha estas linhas, e ninguem conseguia notar que a
-        // travessia tinha sido escolhida. Agora e um numero que da para trocar.
-        for (const Wolf& other : m_wolves)
-        {
-            if (&other != &wolf)
-            {
-                wolf.position += nudgeOut(wolf.position, kWolfRadius,
-                                          Circle{other.position, kWolfRadius}, kWolfYieldsToWolf);
-            }
-        }
-        keepInside(wolf.position, kWolfRadius);
+        // NAO HA CORRECAO NENHUMA DEPOIS DISTO, e e a diferenca que o degrau
+        // 05f-b comprou. O lobo decidiu para onde ir sabendo onde estao as arvores
+        // e a cerca, e **nada mais no passo o move** — nao ha quem o empurre.
+        //
+        // Ate aqui havia tres linhas aqui: uma que o tirava das arvores, uma que o
+        // separava de outro lobo (com fator ZERO, ou seja, nada) e o grampeamento
+        // da cerca. Medido depois do aperto, as tres nunca disparavam. Elas nao
+        // eram rede de seguranca — eram codigo morto que PARECIA rede.
+        //
+        // A travessia entre lobos continua sendo a decisao de sempre (dois lobos se
+        // atravessam), e agora ela e uma ausencia de verdade: nao ha nada para
+        // ligar. Quando alguem quiser lobos solidos entre si, o lugar e a percepcao
+        // deles — `Role::Solid` para o vizinho —, e nao um empurrao aqui.
 
         // Encostou, mordeu. Sem recarga, e por segundo: assim nao ha estado
         // nenhum no lobo, e o jogador le a ameaca pela DISTANCIA em vez de por um

@@ -42,6 +42,19 @@ void look(const Wolf& wolf, const World& world, std::vector<Seen>& into)
             into.push_back(Seen{sheep.position, 0.0f, Role::Prey});
         }
     }
+
+    // O QUE ELE NAO ATRAVESSA. Entrou no degrau 05f-b, e ate ali ele nao via nada
+    // disso: andava reto, entrava na arvore, e o `nudgeOut` do `Pasture` o jogava
+    // pela tangente depois. Medido, era o empurrao dirigindo o lobo — **118
+    // correcoes em 1800 passos**, contra ZERO da ovelha, que ja evitava.
+    for (std::size_t i = 0; i < world.obstacleCount; ++i)
+    {
+        const Obstacle& obstacle = world.obstacles[i];
+        if (withinSight(wolf.position, wolf.sight, obstacle.position, obstacle.radius))
+        {
+            into.push_back(Seen{obstacle.position, obstacle.radius, Role::Solid});
+        }
+    }
 }
 
 } // namespace fold::domain

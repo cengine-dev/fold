@@ -3,14 +3,12 @@
 #include "fold/domain/Dog.h"   // kDogYieldsToSheep
 #include "fold/domain/Separation.h"
 #include "fold/domain/Sheep.h" // kSheepRadius, kSheepYields*
-#include "fold/domain/Wolf.h"  // kWolfYieldsToWolf
 
 using fold::domain::Circle;
 using fold::domain::kDogYieldsToSheep;
 using fold::domain::kSheepRadius;
 using fold::domain::kSheepYieldsToSheep;
 using fold::domain::kSheepYieldsToSolid;
-using fold::domain::kWolfYieldsToWolf;
 using fold::domain::length;
 using fold::domain::nudgeOut;
 using fold::domain::Vec2;
@@ -92,19 +90,6 @@ TEST(SeparationTest, TheDogYieldsWHOLEToASheep_ItNeverPushesHer)
     // argumentos dentro do `Pasture`. O cao move o rebanho pela presenca e nunca
     // pelo contato — e nao existe `kSheepYieldsToDog` nenhum para ela ceder.
     ASSERT_FLOAT_EQ(kDogYieldsToSheep, 1.0f);
-}
-
-TEST(SeparationTest, AWolfDoesNotYieldToAnotherWolf)
-{
-    // Zero: dois lobos se ATRAVESSAM. Ate o degrau 05d isto era uma ausencia no
-    // passo 6, e nao uma decisao — nao havia nada para ler nem do que discordar.
-    const Vec2 wolf{0.0f, 0.0f};
-    const Vec2 onTopOfHim{4.0f, 0.0f};
-
-    const Vec2 nudge = nudgeOut(wolf, 12.0f, Circle{onTopOfHim, 12.0f}, kWolfYieldsToWolf);
-
-    EXPECT_FLOAT_EQ(nudge.x, 0.0f);
-    EXPECT_FLOAT_EQ(nudge.y, 0.0f);
 }
 
 TEST(SeparationTest, TheShareScalesTheDisplacementAndNothingElse)
