@@ -45,6 +45,7 @@
     <!-- dominio (src/fold/domain/): C++ puro, sem The-Forge e sem cengine -->
     <ClCompile Include="$(GameRoot)src\fold\domain\Dog.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Contact.cpp" />
+    <ClCompile Include="$(GameRoot)src\fold\domain\DogSight.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Field.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Pen.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Avoidance.cpp" />

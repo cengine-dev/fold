@@ -2,6 +2,10 @@
 
 #include <utility>
 
+#include <optional>
+
+#include "fold/domain/Avoidance.h"
+#include "fold/domain/DogSight.h"
 #include "fold/domain/Field.h"
 #include "fold/domain/Graze.h"
 #include "fold/domain/Separation.h"
@@ -23,27 +27,31 @@ Pasture::Report Pasture::step(const Command& command)
 {
     Report report;
 
-    // 1. O CAO ANDA.
-    advance(m_dog, command);
+    // O MUNDO, montado UMA vez por passo: a lista crua do que existe, sem dono e
+    // sem opiniao. Cada bicho tira dali o pedaco que enxerga, pelo filtro dele.
+    const World world{&m_dog,          m_wolves.data(),    m_wolves.size(),
+                      m_flock.data(),  m_flock.size(),     m_obstacles.data(),
+                      m_obstacles.size(), &kFence};
 
-    // 2. E e BLOQUEADO pelas ovelhas. So ele cede — a ovelha nao e empurrada, e
-    //    isso e o que mantem a fronteira-titulo de pe: o cao nunca move nada, ele
-    //    so nao atravessa.
-    for (const Sheep& sheep : m_flock)
-    {
-        if (sheep.alive)
-        {
-            m_dog.position += nudgeOut(m_dog.position, kDogRadius,
-                                       Circle{sheep.position, kSheepRadius}, kDogYieldsToSheep);
-        }
-    }
+    // 1. O CAO ANDA — e agora ele tambem NAO ATRAVESSA, em vez de atravessar e
+    //    ser expulso depois.
+    //
+    //    Ate o degrau 05h-b eram tres passadas: ele andava, era empurrado para
+    //    fora das ovelhas e era empurrado para fora dos solidos. Medido, ele
+    //    afundava **1,58 unidades por quadro** — 14% do corpo — num tremor de
+    //    entra-e-sai enquanto o jogador segurasse a tecla.
+    //
+    //    Era o ultimo "decide e depois e corrigido" do jogo. O que mudou nao e
+    //    para onde ele vai: e que ele nunca chega a estar onde nao pode.
+    //
+    //    **Ele nao tem desempate** (`std::nullopt`), e e a unica diferenca em
+    //    relacao aos outros dois: de frente contra um tronco, o cao PARA. Sair de
+    //    lado ali seria o jogo decidindo por quem esta com a mao no teclado.
+    look(m_dog, world, m_seen);
 
-    // 3. E pelos obstaculos, que sao a restricao DURA e por isso vem por ultimo.
-    for (const Obstacle& obstacle : m_obstacles)
-    {
-        m_dog.position += nudgeOut(m_dog.position, kDogRadius,
-                                   Circle{obstacle.position, obstacle.radius}, kDogYieldsToSolid);
-    }
+    m_dog.position += viable(m_dog.position, stride(m_dog, command), kDogRadius,
+                             Perception{m_seen.data(), m_seen.size(), world.fence}, std::nullopt,
+                             kDogAttempts);
 
     // 4. AS OVELHAS DECIDEM.
     //
@@ -54,10 +62,6 @@ Pasture::Report Pasture::step(const Command& command)
     //
     //    Este arquivo nao sabe o que um lobo significa para uma ovelha. Ele
     //    sequencia; quem sabe e ela.
-    const World world{&m_dog,          m_wolves.data(),    m_wolves.size(),
-                      m_flock.data(),  m_flock.size(),     m_obstacles.data(),
-                      m_obstacles.size(), &kFence};
-
     for (Sheep& sheep : m_flock)
     {
         if (!sheep.alive)
@@ -77,6 +81,36 @@ Pasture::Report Pasture::step(const Command& command)
 
         sheep.position += decision.move;
         sheep.wander = decision.wander;
+    }
+
+    // 5. E O CAO CEDE A QUEM ANDOU PARA CIMA DELE.
+    //
+    //    Sao duas situacoes diferentes, e o degrau 05h-b quase as apagou juntas:
+    //
+    //    | | quem cede |
+    //    |---|---|
+    //    | o cao anda contra a ovelha | **ele desvia**, no passo 1 |
+    //    | a ovelha anda contra o cao parado | **ele cede**, aqui |
+    //
+    //    O desvio do passo 1 so protege enquanto ELE se move. Uma ovelha fugindo
+    //    que chega num cao parado nao e problema dela — ele nao e solido para ela,
+    //    e essa ausencia e a fronteira-titulo. Entao quem sai da frente e o cao,
+    //    como sempre foi.
+    //
+    //    Vem DEPOIS das ovelhas de proposito: ele cede a onde elas estao agora, e
+    //    nao a onde estavam no quadro passado.
+    //
+    //    Apagar isto tinha um efeito que so a suite mostrou: a ovelha atravessava
+    //    o cao, o lobo chegava ate ele, a distracao tomava conta e **ela vivia os
+    //    20 segundos inteiros do teste**. Uma regra de colisao sumindo virou um
+    //    jogo mais facil, em silencio.
+    for (const Sheep& sheep : m_flock)
+    {
+        if (sheep.alive)
+        {
+            m_dog.position += nudgeOut(m_dog.position, kDogRadius,
+                                       Circle{sheep.position, kSheepRadius}, kDogYieldsToSheep);
+        }
     }
 
     // 5. NAO EXISTE MAIS.

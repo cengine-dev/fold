@@ -10,7 +10,7 @@ bool running(const Dog& dog, const Command& command)
     return command.running && !dog.winded && dog.stamina > 0.0f;
 }
 
-void advance(Dog& dog, const Command& command)
+Vec2 stride(Dog& dog, const Command& command)
 {
     const bool sprinting = running(dog, command);
 
@@ -40,7 +40,7 @@ void advance(Dog& dog, const Command& command)
     // somadas tem comprimento 1,41, e sem isto a diagonal andaria 41% mais
     // rapido — o bug mais antigo dos jogos de oito direcoes.
     const float speed = sprinting ? dog.runSpeed : dog.walkSpeed;
-    dog.position += normalized(command.direction) * (speed * kStep);
+    return normalized(command.direction) * (speed * kStep);
 }
 
 float hurt(Dog& dog, const float damage)

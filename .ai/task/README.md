@@ -75,6 +75,7 @@ de o consumidor forcar (ADR 0002).
 | 05f-b | [O lobo olha por onde anda](05f-b-o-lobo-olha-por-onde-anda.md) | done | Dominio | fecha a divida do 05f; **a 2a afirmacao falsa** |
 | 05g | [O medo tem posto](05g-o-medo-tem-posto.md) | done | Dominio | **o 0,52 s**: lobo ganha do cao |
 | 05h | [A vizinha](05h-a-vizinha.md) | done | Dominio | `Kin` evitada; **a separacao morre** |
+| 05h-b | [O cao tambem decide](05h-b-o-cao-tambem-decide.md) | done | Dominio | o ultimo "decide e depois e corrigido" |
 | 05i | `Kin`: contagio de susto | todo | Dominio | comportamento novo, sem coesao de graca |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
 | 07 | Dominio: XP, nivel e a oferta | todo | Dominio | **progressao entre rodadas** |

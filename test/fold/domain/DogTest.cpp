@@ -2,7 +2,7 @@
 
 #include "fold/domain/Dog.h"
 
-using fold::domain::advance;
+using fold::domain::stride;
 using fold::domain::Command;
 using fold::domain::Dog;
 using fold::domain::kMaxStamina;
@@ -21,7 +21,7 @@ void run(Dog& dog, const Command& command, int steps)
 {
     for (int i = 0; i < steps; ++i)
     {
-        advance(dog, command);
+        dog.position += stride(dog, command);
     }
 }
 
@@ -34,7 +34,7 @@ void untilWinded(Dog& dog, int cap = 10000)
     int steps = 0;
     while (!dog.winded && steps < cap)
     {
-        advance(dog, Command{{1.0f, 0.0f}, true});
+        dog.position += stride(dog, Command{{1.0f, 0.0f}, true});
         ++steps;
     }
 }
@@ -45,7 +45,7 @@ TEST(DogTest, ADogWithNoOrderDoesNotMove)
 {
     Dog dog{{100.0f, 100.0f}};
 
-    advance(dog, Command{});
+    dog.position += stride(dog, Command{});
 
     EXPECT_FLOAT_EQ(dog.position.x, 100.0f);
     EXPECT_FLOAT_EQ(dog.position.y, 100.0f);
@@ -55,7 +55,7 @@ TEST(DogTest, TheDogWalksInTheDirectionGiven)
 {
     Dog dog;
 
-    advance(dog, Command{{1.0f, 0.0f}, false});
+    dog.position += stride(dog, Command{{1.0f, 0.0f}, false});
 
     EXPECT_FLOAT_EQ(dog.position.x, kWalkSpeed * kStep);
     EXPECT_FLOAT_EQ(dog.position.y, 0.0f);
@@ -70,8 +70,8 @@ TEST(DogTest, TheDiagonalIsNotFaster)
     Dog straight;
     Dog diagonal;
 
-    advance(straight, Command{{1.0f, 0.0f}, false});
-    advance(diagonal, Command{{1.0f, 1.0f}, false});
+    straight.position += stride(straight, Command{{1.0f, 0.0f}, false});
+    diagonal.position += stride(diagonal, Command{{1.0f, 1.0f}, false});
 
     EXPECT_NEAR(length(diagonal.position), length(straight.position), 1e-4f);
 }
@@ -81,8 +81,8 @@ TEST(DogTest, ALongerOrderIsNotAFasterOne)
     Dog normal;
     Dog exaggerated;
 
-    advance(normal, Command{{1.0f, 0.0f}, false});
-    advance(exaggerated, Command{{1000.0f, 0.0f}, false});
+    normal.position += stride(normal, Command{{1.0f, 0.0f}, false});
+    exaggerated.position += stride(exaggerated, Command{{1000.0f, 0.0f}, false});
 
     EXPECT_FLOAT_EQ(exaggerated.position.x, normal.position.x);
 }
@@ -92,8 +92,8 @@ TEST(DogTest, RunningIsFasterThanWalking)
     Dog walker;
     Dog runner;
 
-    advance(walker, Command{{1.0f, 0.0f}, false});
-    advance(runner, Command{{1.0f, 0.0f}, true});
+    walker.position += stride(walker, Command{{1.0f, 0.0f}, false});
+    runner.position += stride(runner, Command{{1.0f, 0.0f}, true});
 
     EXPECT_FLOAT_EQ(walker.position.x, kWalkSpeed * kStep);
     EXPECT_FLOAT_EQ(runner.position.x, kRunSpeed * kStep);
@@ -142,7 +142,7 @@ TEST(DogTest, ADogWithoutBreathJustWalks)
     EXPECT_FALSE(running(dog, Command{{1.0f, 0.0f}, true}));
 
     const float before = dog.position.x;
-    advance(dog, Command{{1.0f, 0.0f}, true}); // ainda PEDINDO corrida
+    dog.position += stride(dog, Command{{1.0f, 0.0f}, true}); // ainda PEDINDO corrida
 
     // `NEAR` e nao `FLOAT_EQ`: a posicao ja passou de 250, e a diferenca de dois
     // floats grandes carrega o erro deles — nao o do passo.
@@ -170,7 +170,7 @@ TEST(DogTest, AWindedDogCannotRunUntilItHasRecoveredTheThreshold)
     // Descansar ate o limiar, sim.
     while (dog.stamina < kWindedUntil)
     {
-        advance(dog, Command{});
+        dog.position += stride(dog, Command{});
     }
     EXPECT_FALSE(dog.winded);
     EXPECT_TRUE(running(dog, Command{{1.0f, 0.0f}, true}));
@@ -208,7 +208,7 @@ TEST(DogTest, HoldingRunProducesADutyCycle)
     int steps = 0;
     while (dog.winded && steps < 10000)
     {
-        advance(dog, Command{{1.0f, 0.0f}, true});
+        dog.position += stride(dog, Command{{1.0f, 0.0f}, true});
         ++steps;
     }
     ASSERT_FALSE(dog.winded);

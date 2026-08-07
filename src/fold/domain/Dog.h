@@ -61,8 +61,20 @@ inline constexpr float kDogRadius = 11.0f;
 /// ser boa ideia e passa a ser a unica.
 inline constexpr int kDogRank = 0;
 
+/// Quantas alternativas o desvio dele considera. Mesmo papel do da ovelha: e o
+/// que faz o laco terminar.
+///
+/// Ele nao tem DESEMPATE, e isso e o que o separa dos outros dois: indo de frente
+/// contra um tronco, o cao PARA. Sair de lado ali seria o jogo decidindo por quem
+/// esta com a mao no teclado.
+inline constexpr int kDogAttempts = 3;
+
 inline constexpr float kDogYieldsToSheep = 1.0f;
-inline constexpr float kDogYieldsToSolid = 1.0f;
+
+// E nao ha mais um `kDogYieldsToSolid`: ele morreu no degrau 05h-b, junto com a
+// passada que o lia. O cao agora DESVIA do solido em vez de ser expulso dele —
+// so a ovelha continua podendo empurra-lo, porque ela anda para cima dele sem ter
+// de pedir licenca.
 
 /// Vida e defesa nascem no degrau 05, e nao antes: o leitor delas e o LOBO, que e
 /// quem morde. Campo que ninguem le e a antecipacao que a casa cobra das libs.
@@ -150,8 +162,23 @@ struct Dog
 /// folego.
 [[nodiscard]] bool running(const Dog& dog, const Command& command);
 
-/// Um passo do cao: gasta ou repoe folego, e anda.
-void advance(Dog& dog, const Command& command);
+/// Gasta ou repoe folego, e devolve **o passo que ele QUER dar**.
+///
+/// # Ele nao move o cao, e isso mudou no degrau 05h-b
+///
+/// Antes se chamava `advance()` e escrevia na posicao. O cao entao andava reto
+/// contra a arvore e o `Pasture` o expulsava depois — **medido: ele afundava ate
+/// 1,58 unidades por quadro**, 14% do corpo, num tremor de entra-e-sai enquanto o
+/// jogador segurasse a tecla.
+///
+/// Era o ultimo "decide e depois e corrigido" do jogo. Agora o comando passa pelo
+/// `viable()` como o de qualquer bicho — o que muda nao e para onde ele vai, e sim
+/// que ele nunca chega a estar onde nao pode.
+///
+/// A normalizacao da direcao acontece aqui dentro, e nao na cena: uma direcao de
+/// duas teclas somadas tem comprimento 1,41, e sem isto a diagonal andaria 41%
+/// mais rapido — o bug mais antigo dos jogos de oito direcoes.
+[[nodiscard]] Vec2 stride(Dog& dog, const Command& command);
 
 /// Machuca o cao, descontando a defesa. Devolve o dano que de fato entrou — que e
 /// o que o relatorio do passo carrega, e nao o dano bruto: o jogador precisa ver

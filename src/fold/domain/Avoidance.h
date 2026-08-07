@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "fold/domain/Perception.h"
 
 namespace fold::domain {
@@ -38,6 +40,12 @@ namespace fold::domain {
 /// A ovelha passa a propria deriva, que fica congelada durante a fuga. O lobo
 /// passa o `bias` dele.
 ///
+/// **O cao passa `std::nullopt`, e isso e o certo para ele.** Sair de lado quando
+/// o jogador aperta para a frente e o jogo decidindo por ele: ninguem pediu para
+/// ir de lado. Ele para, que e o que qualquer jogo faz quando voce anda de frente
+/// contra uma parede. Escorregar continua acontecendo quando a direcao chega
+/// TORTA — ai a componente rente e do jogador, e nao inventada.
+///
 /// # Este arquivo nasceu de uma medicao
 ///
 /// Ate o degrau 05f-b ele vivia no namespace anonimo do `SheepBrain`, e o lobo nao
@@ -52,7 +60,7 @@ namespace fold::domain {
 ///
 /// A ovelha ja estava certa; o lobo estava exatamente onde ela estava antes do
 /// 05d. O dono viu isso lendo o `Pasture`, e a medicao confirmou.
-[[nodiscard]] Vec2 viable(Vec2 from, Vec2 wanted, float radius, const Perception& around, float tieBreak,
-                          int attempts);
+[[nodiscard]] Vec2 viable(Vec2 from, Vec2 wanted, float radius, const Perception& around,
+                          std::optional<float> tieBreak, int attempts);
 
 } // namespace fold::domain

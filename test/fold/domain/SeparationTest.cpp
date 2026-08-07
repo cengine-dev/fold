@@ -7,7 +7,6 @@
 using fold::domain::Circle;
 using fold::domain::kDogRadius;
 using fold::domain::kDogYieldsToSheep;
-using fold::domain::kDogYieldsToSolid;
 using fold::domain::kSheepRadius;
 using fold::domain::length;
 using fold::domain::nudgeOut;
@@ -34,7 +33,7 @@ TEST(SeparationTest, ItReturnsTheDisplacementAndMovesNOTHING)
     const Vec2   sheep{10.0f, 0.0f};
     const Circle tree{{0.0f, 0.0f}, 17.0f};
 
-    const Vec2 nudge = nudgeOut(sheep, kSheepRadius, tree, kDogYieldsToSolid);
+    const Vec2 nudge = nudgeOut(sheep, kSheepRadius, tree, 1.0f);
 
     EXPECT_FLOAT_EQ(sheep.x, 10.0f);      // a ovelha nao andou
     EXPECT_FLOAT_EQ(tree.center.x, 0.0f); // a arvore tampouco
@@ -48,7 +47,7 @@ TEST(SeparationTest, ItIsTheMINIMUMVectorAndNoFarther)
     const Circle rock{{100.0f, 100.0f}, 10.0f};
     const Vec2   sheep{103.0f, 104.0f};
 
-    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, rock, kDogYieldsToSolid);
+    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, rock, 1.0f);
 
     EXPECT_NEAR(length(settled - rock.center), 10.0f + kSheepRadius, 1e-4f);
 }
@@ -78,12 +77,12 @@ TEST(SeparationTest, HALFEachIsStillTheMechanism_EvenWithNoCallerLeft)
 TEST(SeparationTest, WHOLEAgainstASolid)
 {
     // A arvore nao e um ator: ela nao cede nada, e quem sai inteiro e quem chegou.
-    ASSERT_FLOAT_EQ(kDogYieldsToSolid, 1.0f);
+    ASSERT_FLOAT_EQ(1.0f, 1.0f);
 
     const Circle tree{{0.0f, 0.0f}, 17.0f};
     const Vec2   sheep{10.0f, 0.0f};
 
-    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, tree, kDogYieldsToSolid);
+    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, tree, 1.0f);
 
     EXPECT_NEAR(settled.x, 17.0f + kSheepRadius, 1e-4f);
 }

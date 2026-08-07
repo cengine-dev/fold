@@ -123,7 +123,7 @@ struct Blocked
 } // namespace
 
 Vec2 viable(const Vec2 from, const Vec2 wanted, const float radius, const Perception& around,
-            const float tieBreak, const int attempts)
+            const std::optional<float> tieBreak, const int attempts)
 {
     const float speed = length(wanted);
     if (speed == 0.0f)
@@ -148,11 +148,11 @@ Vec2 viable(const Vec2 from, const Vec2 wanted, const float radius, const Percep
 
         // O DESEMPATE: a direcao esta determinada (rente a superficie), so falta o
         // sinal. Ver o cabecalho de `viable()`.
-        if (lengthSquared(direction) < kFlat && blocked.count == 1)
+        if (lengthSquared(direction) < kFlat && blocked.count == 1 && tieBreak.has_value())
         {
             const Vec2  outward = blocked.outward[0];
             const Vec2  along{-outward.y, outward.x};
-            const float side = dot(Vec2{std::cos(tieBreak), std::sin(tieBreak)}, along);
+            const float side = dot(Vec2{std::cos(*tieBreak), std::sin(*tieBreak)}, along);
 
             // `side == 0` cai no lado positivo. E arbitrario, mas precisa ser
             // ESTAVEL: sortear aqui seria a tremida que este bloco evita.

@@ -831,3 +831,40 @@ TEST(PastureTest, ASheepBornOnTopOfAnotherUNTANGLESItself)
         }
     }
 }
+
+TEST(PastureTest, ASheepWalkingIntoAStandingDogPUSHESHim)
+{
+    // A outra metade de "o cao nunca move nada": quando ela anda para cima DELE,
+    // quem sai da frente e ele.
+    //
+    // O desvio que o cao ganhou no degrau 05h-b so protege enquanto ELE se move —
+    // e uma ovelha fugindo nao tem obrigacao nenhuma de desviar dele, porque ele
+    // nao e solido para ela. Essa ausencia e a fronteira-titulo do jogo.
+    //
+    // Apagar isto junto com as outras correcoes teve um efeito que so a suite
+    // mostrou: a ovelha atravessava o cao, o lobo chegava ate ele, a distracao
+    // tomava conta e a ovelha sobrevivia os 20 segundos inteiros. Uma regra de
+    // colisao sumindo virou um jogo mais facil, em silencio.
+    const Vec2 where{450.0f, 300.0f};
+
+    // Ela foge do lobo na direcao dele, e ele esta PARADO (comando vazio).
+    Pasture pasture(Dog{where}, {Sheep{{500.0f, 300.0f}}}, {}, Pen{},
+                    {fold::domain::stalking({570.0f, 300.0f}, 0)});
+
+    run(pasture, Command{}, 180);
+
+    // Ele foi empurrado para longe do lobo, junto com ela.
+    EXPECT_LT(pasture.dog().position.x, where.x - 20.0f);
+
+    // E nunca ficou dentro dela em nenhum momento.
+    for (int i = 0; i < 180; ++i)
+    {
+        pasture.step(Command{});
+        if (pasture.sheep(0).alive)
+        {
+            ASSERT_GE(length(pasture.dog().position - pasture.sheep(0).position),
+                      kDogRadius + kSheepRadius - 1e-3f)
+                << "o cao dentro da ovelha no passo " << i;
+        }
+    }
+}
