@@ -10,9 +10,30 @@ namespace fold::domain {
 /// a cada passo ele olha o mundo e escolhe. Uma maquina de estados aqui seria
 /// memoria que o jogador nao ve — e um inimigo cujo comportamento depende do que
 /// aconteceu antes e um inimigo que nao da para prever.
+/// Ate onde o lobo enxerga.
+///
+/// # Este numero cobre o pasto inteiro, e isso e uma DIVIDA declarada
+///
+/// A diagonal do campo e ~1285, entao na pratica o lobo e onisciente: ele acha a
+/// ovelha mais proxima esteja ela onde estiver. Nao e desenho — e o comportamento
+/// que ja existia antes do degrau 05f, quando a escolha de alvo varria o rebanho
+/// inteiro sem limite nenhum.
+///
+/// O degrau prometeu **nao mudar comportamento**, entao o numero preserva o que
+/// havia em vez de consertar de contrabando. Mas a pergunta fica escrita: um lobo
+/// que PERDE o rebanho de vista e um jogo diferente — daria para atrai-lo para
+/// longe e ele nao voltar sozinho, o que muda o valor da distracao pelo cao.
+///
+/// Reduzir isto e uma decisao de jogo, e ela pede um comportamento novo junto:
+/// *o que faz um lobo que nao ve ninguem?*
+inline constexpr float kWolfSight = 1400.0f;
+
 struct Wolf
 {
     Vec2 position = {};
+
+    /// Ate onde ele enxerga. Ver `kWolfSight` — inclusive a divida que ele carrega.
+    float sight = kWolfSight;
 };
 
 inline constexpr float kWolfRadius = 12.0f;

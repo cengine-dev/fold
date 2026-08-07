@@ -47,7 +47,8 @@
     <ClCompile Include="$(GameRoot)src\fold\domain\Contact.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Field.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Pen.cpp" />
-    <ClCompile Include="$(GameRoot)src\fold\domain\Hunt.cpp" />
+    <ClCompile Include="$(GameRoot)src\fold\domain\WolfBrain.cpp" />
+    <ClCompile Include="$(GameRoot)src\fold\domain\WolfSight.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Graze.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\SheepBrain.cpp" />
     <ClCompile Include="$(GameRoot)src\fold\domain\Separation.cpp" />

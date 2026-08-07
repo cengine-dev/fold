@@ -71,7 +71,7 @@ de o consumidor forcar (ADR 0002).
 | 05c | [O cerebro da ovelha](05c-o-cerebro-da-ovelha.md) | done | Dominio | *(fora do plano — pedido do dono)* **onde a decisao acontece** |
 | 05d | [A direcao e uma escolha](05d-a-direcao-e-uma-escolha.md) | done | Dominio | *(fora do plano — o dono achou o defeito)* **intencao vs sobreposicao** |
 | 05e | [O vocabulario da percepcao](05e-o-vocabulario-da-percepcao.md) | done | Dominio | *(correcao de rota)* **papel, e nao especie** |
-| 05f | O cerebro do lobo | todo | Dominio | a ultima IA sai do `Pasture` |
+| 05f | [O cerebro do lobo](05f-o-cerebro-do-lobo.md) | done | Dominio | a ultima IA sai do `Pasture` |
 | 05g | O medo tem posto | todo | Dominio | **o 0,52 s**: lobo ganha do cao |
 | 05h | `Kin`: contagio de susto | todo | Dominio | vizinhas, sem coesao de graca |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |

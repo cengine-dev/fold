@@ -4,10 +4,11 @@
 
 #include "fold/domain/Field.h"
 #include "fold/domain/Graze.h"
-#include "fold/domain/Hunt.h"
 #include "fold/domain/Separation.h"
 #include "fold/domain/SheepBrain.h"
 #include "fold/domain/SheepSight.h"
+#include "fold/domain/WolfBrain.h"
+#include "fold/domain/WolfSight.h"
 
 namespace fold::domain {
 
@@ -53,7 +54,8 @@ Pasture::Report Pasture::step(const Command& command)
     //
     //    Este arquivo nao sabe o que um lobo significa para uma ovelha. Ele
     //    sequencia; quem sabe e ela.
-    const World world{&m_dog, m_wolves.data(), m_wolves.size(), m_obstacles.data(),
+    const World world{&m_dog,          m_wolves.data(),    m_wolves.size(),
+                      m_flock.data(),  m_flock.size(),     m_obstacles.data(),
                       m_obstacles.size(), &kFence};
 
     for (Sheep& sheep : m_flock)
@@ -125,13 +127,15 @@ Pasture::Report Pasture::step(const Command& command)
     //    fantasma.
     for (Wolf& wolf : m_wolves)
     {
-        const Prey prey = chooseTarget(wolf, m_dog, m_flock);
-        if (!prey.found)
+        look(wolf, world, m_seen);
+
+        const Hunt chase = hunt(wolf, Perception{m_seen.data(), m_seen.size()});
+        if (!chase.found)
         {
             continue; // nao sobrou ninguem para cacar
         }
 
-        wolf.position += normalized(prey.position - wolf.position) * (kWolfSpeed * kStep);
+        wolf.position += chase.move;
 
         // A arvore segura o lobo como segura qualquer um: ele cede inteiro.
         for (const Obstacle& obstacle : m_obstacles)

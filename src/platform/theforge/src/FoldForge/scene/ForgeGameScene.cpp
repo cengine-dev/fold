@@ -11,7 +11,8 @@
 #include "fold/domain/Field.h"
 #include "fold/domain/Graze.h"
 #include "fold/domain/Obstacle.h"
-#include "fold/domain/Hunt.h"
+#include "fold/domain/WolfBrain.h"
+#include "fold/domain/WolfSight.h"
 #include "fold/domain/Pen.h"
 #include "fold/domain/Wolf.h"
 
@@ -31,7 +32,7 @@ using fold::domain::kFieldHeight;
 using fold::domain::kFieldWidth;
 using fold::domain::kPostRadius;
 using fold::domain::Obstacle;
-using fold::domain::chooseTarget;
+using fold::domain::hunt;
 using fold::domain::dead;
 using fold::domain::kMaxHealth;
 using fold::domain::kWolfRadius;
@@ -297,12 +298,26 @@ void ForgeGameScene::draw()
         // A LINHA DA CACADA, do lobo ate a presa. E o que torna a ameaca legivel
         // ANTES de ser tarde: sem ela o jogador so descobre o alvo quando a
         // ovelha ja morreu, e a decisao de atrair o lobo chegaria atrasada.
-        const auto prey = chooseTarget(wolf, dog, m_pasture.flock());
-        if (prey.found)
+        const fold::domain::World world{&dog,
+                                        m_pasture.wolves().data(),
+                                        m_pasture.wolves().size(),
+                                        m_pasture.flock().data(),
+                                        m_pasture.flock().size()};
+
+        std::vector<fold::domain::Seen> seen;
+        look(wolf, world, seen);
+
+        const auto chase = hunt(wolf, fold::domain::Perception{seen.data(), seen.size()});
+        if (chase.found)
         {
+            // Quem sabe que aquele alvo e o CAO e a cena, e nao o lobo: para ele
+            // sao todos presa. A cor e assunto de quem desenha.
+            const bool comingForYou =
+                fold::domain::lengthSquared(chase.target - dog.position) < 1.0f;
+
             forgeline::drawLine({screenX(wolf.position.x), screenY(wolf.position.y)},
-                                {screenX(prey.position.x), screenY(prey.position.y)},
-                                prey.isDog ? forgeui::color::kAccent : forgeui::color::kTitle);
+                                {screenX(chase.target.x), screenY(chase.target.y)},
+                                comingForYou ? forgeui::color::kAccent : forgeui::color::kTitle);
         }
 
         drawCircle(screenX(wolf.position.x), screenY(wolf.position.y), kWolfRadius * kScale,

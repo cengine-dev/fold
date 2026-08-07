@@ -62,7 +62,7 @@ TEST(SheepSightTest, SightIsMeasuredEDGEToEdge_NotCentreToCentre)
 
     // O centro esta 10 unidades ALEM da vista; a borda esta bem dentro dela.
     const Obstacle wide{{kSheepSight + 10.0f, 0.0f}, kTreeRadius};
-    const World    world{nullptr, nullptr, 0, &wide, 1};
+    const World    world{nullptr, nullptr, 0, nullptr, 0, &wide, 1};
 
     ASSERT_EQ(seenBy(sheep, world).size(), 1u);
 }
@@ -129,7 +129,7 @@ TEST(SheepSightTest, TreesRocksAndPostsAllArriveAsSOLID)
                                Obstacle{{480.0f, 300.0f}, 10.0f},
                                Obstacle{{500.0f, 320.0f}, 6.0f}};
 
-    const World world{nullptr, nullptr, 0, around, 3};
+    const World world{nullptr, nullptr, 0, nullptr, 0, around, 3};
 
     for (const Seen& thing : seenBy(sheep, world))
     {

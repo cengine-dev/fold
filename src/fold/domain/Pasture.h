@@ -33,7 +33,7 @@ namespace fold::domain {
 /// > **Este e o unico lugar do dominio onde a ORDEM importa.**
 ///
 /// Todo o resto e funcao pura e sem ordem — `decide()`, `contact()`,
-/// `nudgeOut()`, `chooseTarget()`, `heldInside()`, `grazing()`. Da para chama-las
+/// `nudgeOut()`, `hunt()`, `heldInside()`, `grazing()`. Da para chama-las
 /// em qualquer sequencia. Ele e o SEQUENCIADOR, e os argumentos de ordenacao do
 /// `step()` sao a parte mais bem defendida deste arquivo.
 ///
@@ -49,6 +49,10 @@ namespace fold::domain {
 /// estao — nao por pertencer aqui, mas por nao ter outro endereco. Foi assim que a
 /// IA do lobo inteira acabou escrita inline no passo 6 enquanto a da ovelha ganhou
 /// arquivo proprio: nao houve decisao entre as duas.
+///
+/// *(A do lobo saiu no degrau 05f. **O `step()` nao tem mais nenhuma regra de
+/// comportamento** — so a ordem, e as consequencias que escrevem em mais de um
+/// bicho. O ima continua ali, e e o que vai puxar a proxima.)*
 class Pasture
 {
 public:

@@ -33,6 +33,15 @@ enum class Role
     /// Algo que nao se atravessa: arvore, pedra, mourao. O `radius` e o CORPO.
     Solid,
 
+    /// Alguem que se caca. O `radius` e **de quao longe ele ROUBA a atencao** — e
+    /// nao o corpo nem o alcance de nada.
+    ///
+    /// Zero significa "nunca rouba": ele so e escolhido por ser o mais proximo. E
+    /// assim que a regra do lobo — *o cao perto vem antes de qualquer ovelha* —
+    /// vira um numero em vez de um `if` sobre especie. O cao chega com 90; a
+    /// ovelha, com 0.
+    Prey,
+
     // `Kin` (uma das minhas) chega no degrau 05h, com o comportamento que a le.
     // Um valor de enum sem implementacao e uma mentira que o compilador nao pega.
 };
@@ -55,6 +64,12 @@ struct World
 
     const Wolf*  wolves = nullptr;
     std::size_t  wolfCount = 0;
+
+    /// Ele entra aqui no degrau 05f, e nao antes: o leitor e o filtro do LOBO,
+    /// para quem uma ovelha e presa. O filtro da ovelha continua sem ler isto —
+    /// `Kin` chega no 05h.
+    const Sheep* flock = nullptr;
+    std::size_t  sheepCount = 0;
 
     const Obstacle* obstacles = nullptr;
     std::size_t     obstacleCount = 0;
