@@ -134,4 +134,4 @@ construiu**: com ela ligada, os dois testes caem de proposito.
 - [x] Dois executaveis construidos para o dono comparar.
 - [x] **Decisao do dono:** SIM — e a task 05e a resolveu ESTRUTURALMENTE,
       com `Solid` na percepcao, em vez de por uma linha ligada a mao.
-- [ ] **Validar jogando.**
+- [x] **Validar jogando.**
