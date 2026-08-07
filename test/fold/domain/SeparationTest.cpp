@@ -5,10 +5,10 @@
 #include "fold/domain/Sheep.h" // kSheepRadius, kSheepYields*
 
 using fold::domain::Circle;
+using fold::domain::kDogRadius;
 using fold::domain::kDogYieldsToSheep;
+using fold::domain::kDogYieldsToSolid;
 using fold::domain::kSheepRadius;
-using fold::domain::kSheepYieldsToSheep;
-using fold::domain::kSheepYieldsToSolid;
 using fold::domain::length;
 using fold::domain::nudgeOut;
 using fold::domain::Vec2;
@@ -20,7 +20,7 @@ TEST(SeparationTest, SheepThatDoNotTouchAreLeftAlone)
     const Vec2 sheep{0.0f, 0.0f};
     const Vec2 far{200.0f, 0.0f};
 
-    const Vec2 nudge = nudgeOut(sheep, kSheepRadius, Circle{far, kSheepRadius}, kSheepYieldsToSheep);
+    const Vec2 nudge = nudgeOut(sheep, kSheepRadius, Circle{far, kSheepRadius}, 0.5f);
 
     EXPECT_FLOAT_EQ(nudge.x, 0.0f);
     EXPECT_FLOAT_EQ(nudge.y, 0.0f);
@@ -34,7 +34,7 @@ TEST(SeparationTest, ItReturnsTheDisplacementAndMovesNOTHING)
     const Vec2   sheep{10.0f, 0.0f};
     const Circle tree{{0.0f, 0.0f}, 17.0f};
 
-    const Vec2 nudge = nudgeOut(sheep, kSheepRadius, tree, kSheepYieldsToSolid);
+    const Vec2 nudge = nudgeOut(sheep, kSheepRadius, tree, kDogYieldsToSolid);
 
     EXPECT_FLOAT_EQ(sheep.x, 10.0f);      // a ovelha nao andou
     EXPECT_FLOAT_EQ(tree.center.x, 0.0f); // a arvore tampouco
@@ -48,23 +48,27 @@ TEST(SeparationTest, ItIsTheMINIMUMVectorAndNoFarther)
     const Circle rock{{100.0f, 100.0f}, 10.0f};
     const Vec2   sheep{103.0f, 104.0f};
 
-    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, rock, kSheepYieldsToSolid);
+    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, rock, kDogYieldsToSolid);
 
     EXPECT_NEAR(length(settled - rock.center), 10.0f + kSheepRadius, 1e-4f);
 }
 
 // --- a POLITICA, que agora tem numero e dono ---
 
-TEST(SeparationTest, HALFEachBetweenTwoSheep)
+TEST(SeparationTest, HALFEachIsStillTheMechanism_EvenWithNoCallerLeft)
 {
-    // Elas sao iguais: nao ha razao para uma ceder mais que a outra. E os dois
-    // deslocamentos saem do MESMO estado anterior — e o que o `Pasture` garante,
-    // e o que faz a metade ser metade de verdade.
+    // A politica de "metade cada" nao existe mais no jogo: a ovelha passou a evitar
+    // a vizinha no degrau 05h, e a separacao morreu com o `kSheepYieldsToSheep`.
+    //
+    // O MECANISMO continua correto e continua testado, porque ele nao e da ovelha:
+    // e a conta que responde "quanto ando para sair de dentro, se eu absorver esta
+    // fracao". Quem a usa hoje e o cao; quem a usar amanha vai encontrar a mesma
+    // resposta.
     const Vec2 a{0.0f, 0.0f};
     const Vec2 b{2.0f * kSheepRadius - 4.0f, 0.0f};
 
-    const Vec2 pushA = nudgeOut(a, kSheepRadius, Circle{b, kSheepRadius}, kSheepYieldsToSheep);
-    const Vec2 pushB = nudgeOut(b, kSheepRadius, Circle{a, kSheepRadius}, kSheepYieldsToSheep);
+    const Vec2 pushA = nudgeOut(a, kSheepRadius, Circle{b, kSheepRadius}, 0.5f);
+    const Vec2 pushB = nudgeOut(b, kSheepRadius, Circle{a, kSheepRadius}, 0.5f);
 
     EXPECT_FLOAT_EQ(pushA.x, -2.0f);
     EXPECT_FLOAT_EQ(pushB.x, 2.0f);
@@ -74,12 +78,12 @@ TEST(SeparationTest, HALFEachBetweenTwoSheep)
 TEST(SeparationTest, WHOLEAgainstASolid)
 {
     // A arvore nao e um ator: ela nao cede nada, e quem sai inteiro e quem chegou.
-    ASSERT_FLOAT_EQ(kSheepYieldsToSolid, 1.0f);
+    ASSERT_FLOAT_EQ(kDogYieldsToSolid, 1.0f);
 
     const Circle tree{{0.0f, 0.0f}, 17.0f};
     const Vec2   sheep{10.0f, 0.0f};
 
-    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, tree, kSheepYieldsToSolid);
+    const Vec2 settled = sheep + nudgeOut(sheep, kSheepRadius, tree, kDogYieldsToSolid);
 
     EXPECT_NEAR(settled.x, 17.0f + kSheepRadius, 1e-4f);
 }

@@ -39,11 +39,18 @@ namespace fold::domain {
 /// | `0.5` | metade cada (duas ovelhas) |
 /// | `0.0` | ele nao cede (um lobo diante de outro lobo) |
 ///
-/// **O numero nao mora aqui.** Ele mora no cabecalho de quem cede — `kSheepYields*`
-/// na `Sheep.h`, `kDogYields*` na `Dog.h`, `kWolfYields*` na `Wolf.h` —, e essa e a
-/// outra metade do que o dono pediu: que o dominio de cada bicho seja dono da
-/// propria resolucao, *"em que o lobo poderia resolver o mesmo problema de maneira
-/// diferente"*.
+/// **O numero nao mora aqui.** Ele mora no cabecalho de quem cede — hoje so
+/// `kDogYields*`, na `Dog.h`.
+///
+/// # Este arquivo esta quase sem trabalho, e isso e o resultado
+///
+/// Ele nasceu servindo a todo mundo. A ovelha parou de precisar dele no 05h e o
+/// lobo no 05f-b, os dois pelo mesmo motivo: passaram a DECIDIR sabendo o que ha
+/// no caminho, e quem decide bem nao precisa ser corrigido.
+///
+/// **Sobrou o cao, e ele fica para sempre** — nao tem cerebro, e quem o dirige e o
+/// jogador. Nao da para pedir ao jogador que evite a arvore antes de encostar
+/// nela; da para segurar o cao quando ele encosta.
 ///
 /// Ate o degrau 05d havia QUATRO politicas diferentes no jogo e nenhuma estava
 /// escrita: todas eram consequencia de qual argumento o `Pasture` tinha passado

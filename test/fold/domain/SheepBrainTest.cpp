@@ -581,3 +581,42 @@ TEST(SheepBrainTest, ThreeWolvesAndADog_OnlyTheWolvesAreHeard)
     EXPECT_NEAR(decision.move.y, 0.0f, kStride * 0.4f);
     EXPECT_NEAR(length(decision.move), kStride, 1e-4f);
 }
+
+// --- degrau 05h: a vizinha ---
+
+TEST(SheepBrainTest, SheGoesAROUNDANeighbourInsteadOfINTOHer)
+{
+    // O degrau 05h numa linha: a vizinha entrou na percepcao, e com isso a
+    // SEPARACAO morreu — a ultima coisa no passo que movia uma ovelha sem ela ter
+    // escolhido.
+    //
+    // Ate aqui ela atravessava a vizinha e as duas eram acomodadas depois, metade
+    // para cada. Era simetrico e era correto; so nao era decisao de ninguem.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> ahead{
+        dogAt({460.0f, 300.0f}),                                    // empurra para leste
+        Seen{{500.0f + 2.0f * kSheepRadius - 1.0f, 300.0f}, kSheepRadius, Role::Kin}};
+
+    const auto decision = decide(sheep, seeing(ahead));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(decision.move.x, 0.0f, 1e-4f);          // nao entra nela
+    EXPECT_GT(std::abs(decision.move.y), 0.5f);         // contorna
+    EXPECT_NEAR(length(decision.move), kStride, 1e-4f); // e na velocidade cheia
+}
+
+TEST(SheepBrainTest, AKinIsAvoided_ButNotFEARED)
+{
+    // A distincao que o papel guarda: ela desvia da vizinha, e nao **foge** dela.
+    // Se `Kin` chegasse como `Threat`, o rebanho se espalharia sozinho — e o
+    // achado do degrau 03 (a coesao e comprada com DISTANCIA, pelo jogador) iria
+    // junto.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> neighbour{
+        Seen{{500.0f + 2.0f * kSheepRadius - 1.0f, 300.0f}, kSheepRadius, Role::Kin}};
+
+    // Sem ameaca nenhuma, uma vizinha encostada nao a tira do pasto.
+    EXPECT_EQ(decide(sheep, seeing(neighbour)).behaviour, Behaviour::Grazing);
+}

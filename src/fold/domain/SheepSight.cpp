@@ -39,6 +39,32 @@ void look(const Sheep& sheep, const World& world, std::vector<Seen>& into)
         }
     }
 
+    // AS VIZINHAS, desde o degrau 05h.
+    //
+    // Ela se desvia delas em vez de ser acomodada depois — e foi isso que matou a
+    // separacao do `Pasture`, que era a ultima coisa no passo que movia uma ovelha
+    // sem ela ter escolhido.
+    //
+    // **Ela nao ve a si mesma**, e a comparacao e de ENDERECO: comparar posicao
+    // daria falso positivo com duas ovelhas exatamente sobrepostas, que e
+    // justamente o caso em que a exclusao importa.
+    for (std::size_t i = 0; i < world.sheepCount; ++i)
+    {
+        const Sheep& other = world.flock[i];
+
+        // Uma ovelha morta nao atrapalha ninguem: ela sai do caminho do rebanho no
+        // mesmo instante em que sai da contagem do redil.
+        if (&other == &sheep || !other.alive)
+        {
+            continue;
+        }
+
+        if (withinSight(sheep.position, sight, other.position, kSheepRadius))
+        {
+            into.push_back(Seen{other.position, kSheepRadius, Role::Kin});
+        }
+    }
+
     // O QUE NAO SE ATRAVESSA. Arvores, pedras e mouroes entram iguais — um redil
     // que precisasse de codigo proprio para bloquear seria um segundo mecanismo
     // fazendo o trabalho do primeiro.

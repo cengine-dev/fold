@@ -137,16 +137,40 @@ TEST(SheepSightTest, TreesRocksAndPostsAllArriveAsSOLID)
     }
 }
 
-TEST(SheepSightTest, AnotherSheepIsNotPerceivedYET)
+TEST(SheepSightTest, AnotherSheepArrivesAsKIN)
 {
-    // `Kin` chega no degrau 05h, junto com o comportamento que o le. Um papel sem
-    // leitor seria a antecipacao que a casa cobra das libs — e aqui ele teria um
-    // custo concreto: o cerebro percorreria itens que nao sabe o que fazer com.
-    const Sheep sheep{{500.0f, 300.0f}};
-    const Sheep neighbour{{510.0f, 300.0f}};
+    // Chegou no degrau 05h, junto com o comportamento que o le — e por enquanto
+    // esse comportamento e um so: nao passar por dentro dela.
+    const std::vector<Sheep> flock{Sheep{{500.0f, 300.0f}}, Sheep{{520.0f, 300.0f}}};
+    const World              world{nullptr, nullptr, 0, flock.data(), flock.size()};
 
-    const World world{};
+    const auto seen = seenBy(flock[0], world);
 
-    EXPECT_TRUE(seenBy(sheep, world).empty());
-    EXPECT_FLOAT_EQ(neighbour.position.x, 510.0f); // (ela existe, so nao e vista)
+    ASSERT_EQ(seen.size(), 1u);
+    EXPECT_EQ(seen[0].role, fold::domain::Role::Kin);
+    EXPECT_FLOAT_EQ(seen[0].position.x, 520.0f);
+}
+
+TEST(SheepSightTest, SheDoesNotSeeHERSELF)
+{
+    // A comparacao e de ENDERECO, e nao de posicao: duas ovelhas exatamente
+    // sobrepostas dariam falso positivo — e esse e justamente o caso em que a
+    // exclusao importa, porque ela se veria como um obstaculo em cima de si.
+    const std::vector<Sheep> alone{Sheep{{500.0f, 300.0f}}};
+    const World              world{nullptr, nullptr, 0, alone.data(), alone.size()};
+
+    EXPECT_TRUE(seenBy(alone[0], world).empty());
+}
+
+TEST(SheepSightTest, ADEADNeighbourIsNotInTheWay)
+{
+    // Ela sai do caminho do rebanho no mesmo instante em que sai da contagem do
+    // redil. Uma carcaca que bloqueasse seria um obstaculo que o jogador nao pode
+    // remover — e ele ja pagou o preco de perde-la.
+    std::vector<Sheep> flock{Sheep{{500.0f, 300.0f}}, Sheep{{520.0f, 300.0f}}};
+    flock[1].alive = false;
+
+    const World world{nullptr, nullptr, 0, flock.data(), flock.size()};
+
+    EXPECT_TRUE(seenBy(flock[0], world).empty());
 }

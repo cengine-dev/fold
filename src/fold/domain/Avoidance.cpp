@@ -90,7 +90,11 @@ struct Blocked
     for (std::size_t i = 0; i < around.count; ++i)
     {
         const Seen& thing = around.seen[i];
-        if (thing.role != Role::Solid)
+
+        // `Kin` bloqueia junto com `Solid`: para o pe, uma vizinha e tao solida
+        // quanto um tronco. O que os separa e o que os OUTROS comportamentos fazem
+        // com cada um — e nenhum deles mora aqui.
+        if (thing.role != Role::Solid && thing.role != Role::Kin)
         {
             continue;
         }

@@ -42,8 +42,18 @@ enum class Role
     /// ovelha, com 0.
     Prey,
 
-    // `Kin` (uma das minhas) chega no degrau 05h, com o comportamento que a le.
-    // Um valor de enum sem implementacao e uma mentira que o compilador nao pega.
+    /// **Uma das minhas.** O `radius` e o CORPO dela.
+    ///
+    /// Chegou no degrau 05h, com o comportamento que a le — e por enquanto esse
+    /// comportamento e um so: **nao passar por dentro dela**. Um `Kin` e evitado
+    /// como um solido, e a diferenca entre os dois nao esta em como se desvia, e
+    /// sim no que os OUTROS comportamentos fazem com cada um.
+    ///
+    /// O contagio de susto (degrau 05i) e quem vai precisar da distincao. Ela
+    /// nasce aqui porque a alternativa — entregar a vizinha como `Solid` — faria a
+    /// ovelha esbarrar num arbusto e numa irma com o mesmo nome, e o degrau
+    /// seguinte teria de desfazer isso.
+    Kin,
 };
 
 /// Uma coisa percebida, ja com o papel que ela tem para quem a percebeu.

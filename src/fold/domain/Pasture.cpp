@@ -79,59 +79,25 @@ Pasture::Report Pasture::step(const Command& command)
         sheep.wander = decision.wander;
     }
 
-    // 5. E se acomodam: primeiro entre si, depois fora das arvores.
-    for (std::size_t i = 0; i + 1 < m_flock.size(); ++i)
-    {
-        if (!m_flock[i].alive)
-        {
-            continue;
-        }
-
-        for (std::size_t j = i + 1; j < m_flock.size(); ++j)
-        {
-            if (m_flock[j].alive)
-            {
-                // Os DOIS deslocamentos saem do mesmo estado anterior. Aplicar um
-                // antes de calcular o outro faria a segunda ovelha responder a uma
-                // posicao que a primeira ja mudou — e a metade deixaria de ser
-                // metade. Isto e ordenacao, e ordenacao e o trabalho deste arquivo.
-                const Vec2 before = m_flock[i].position;
-
-                m_flock[i].position += nudgeOut(before, kSheepRadius,
-                                                Circle{m_flock[j].position, kSheepRadius},
-                                                kSheepYieldsToSheep);
-                m_flock[j].position += nudgeOut(m_flock[j].position, kSheepRadius,
-                                                Circle{before, kSheepRadius}, kSheepYieldsToSheep);
-            }
-        }
-    }
-
-    // E a passada dos solidos SOBREVIVE, mas mudou de dono: ela nao existe mais
-    // para consertar a decisao da ovelha — o cerebro dela ja decide sabendo onde
-    // estao as arvores, e medido em 3600 passos isto nunca disparou por causa
-    // dele.
+    // 5. NAO EXISTE MAIS.
     //
-    // Ela existe para consertar a SEPARACAO logo acima, que e a unica coisa no
-    // passo que ainda move uma ovelha sem ela ter escolhido: duas se acomodando
-    // podem empurrar uma para dentro de um tronco. E a mesma razao que sempre pos
-    // os obstaculos por ultimo — so que agora ela e a UNICA razao.
+    //    Aqui moravam duas passadas: a separacao entre ovelhas (metade cada) e a
+    //    correcao que as tirava das arvores depois. As duas morreram no degrau
+    //    05h, e a razao e a mesma: **a ovelha passou a evitar a vizinha**, e com
+    //    isso deixou de existir qualquer coisa no passo que a mova sem ela ter
+    //    escolhido.
     //
-    // Ela morre no degrau 05h, junto com a separacao, quando `Kin` entrar na
-    // percepcao e a ovelha passar a evitar a vizinha em vez de ser acomodada.
-    for (Sheep& sheep : m_flock)
-    {
-        if (!sheep.alive)
-        {
-            continue;
-        }
-
-        for (const Obstacle& obstacle : m_obstacles)
-        {
-            sheep.position += nudgeOut(sheep.position, kSheepRadius,
-                                       Circle{obstacle.position, obstacle.radius},
-                                       kSheepYieldsToSolid);
-        }
-    }
+    //    A separacao era a ultima. Enquanto ela existia, a correcao contra as
+    //    arvores tinha de existir junto — duas ovelhas se acomodando podiam
+    //    empurrar uma para dentro de um tronco. Sem uma, a outra nao tem o que
+    //    consertar.
+    //
+    //    O que garantia isto agora e uma AFIRMACAO, e nao um empurrao:
+    //    `NOBODYEverEndsAStepInsideAnything`. Se o evitar tiver um buraco, e um
+    //    teste que aponta para ele.
+    //
+    //    (O cao continua sendo corrigido nas passadas 2 e 3, e vai continuar para
+    //    sempre: ele nao tem cerebro. Quem o dirige e o jogador.)
 
     // 6. OS LOBOS. Eles vem DEPOIS de todo mundo ter se acomodado, e por isso
     //    cacam o mundo como ele ficou — a mesma razao de o cao andar antes das

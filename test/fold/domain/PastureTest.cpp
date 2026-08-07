@@ -740,6 +740,27 @@ TEST(PastureTest, NOBODYEverEndsAStepInsideAnything)
                     << "ovelha dentro de um solido no passo " << i;
             }
         }
+
+        // E UMA DENTRO DA OUTRA, desde o degrau 05h. Ate ali havia a separacao
+        // para desfazer isso depois; agora nao ha — a vizinha entrou na percepcao
+        // e a ovelha desvia dela como desvia de um tronco.
+        for (std::size_t a = 0; a + 1 < pasture.flock().size(); ++a)
+        {
+            if (!pasture.sheep(a).alive)
+            {
+                continue;
+            }
+            for (std::size_t b = a + 1; b < pasture.flock().size(); ++b)
+            {
+                if (!pasture.sheep(b).alive)
+                {
+                    continue;
+                }
+                ASSERT_GE(length(pasture.sheep(a).position - pasture.sheep(b).position),
+                          2.0f * kSheepRadius - 1e-3f)
+                    << "duas ovelhas se sobrepondo no passo " << i;
+            }
+        }
     }
 }
 
@@ -772,4 +793,41 @@ TEST(PastureTest, TheDOGNoLongerHelpsTheWolfKillHer)
 
     ASSERT_GT(pinned, 0);
     EXPECT_EQ(pinned, alone) << "o cao ainda esta atrapalhando a fuga dela";
+}
+
+TEST(PastureTest, ASheepBornOnTopOfAnotherUNTANGLESItself)
+{
+    // A pergunta que a morte da separacao deixou em aberto, e ela nao e teorica: o
+    // degrau 06 recoloca o rebanho a CADA fase, e nada garante que os lugares
+    // escolhidos nao se sobreponham.
+    //
+    // Evitar impede ENTRAR, e nao sabe SAIR — era esse o meu argumento para manter
+    // a separacao. Medindo, ele nao se sustenta: a deriva do pasto desfaz o no
+    // sozinha, porque afastar-se sempre e um movimento permitido (o criterio e
+    // piorar, e nao tocar).
+    //
+    // | passos | par mais proximo |
+    // |---|---|
+    // | 0 | 3,16 |
+    // | 60 | 10,25 |
+    // | 300 | **39,05** |
+    //
+    // O que fica registrado e o transiente: elas passam **cerca de dois segundos
+    // embaralhadas** antes de se soltarem. Nao e invisivel, e se um dia incomodar,
+    // o conserto e a COLOCACAO — nao um empurrao de volta no passo.
+    Pasture pasture(Dog{{2000.0f, 300.0f}}, {fold::domain::grazing({500.0f, 300.0f}, 0),
+                                             fold::domain::grazing({503.0f, 301.0f}, 1),
+                                             fold::domain::grazing({498.0f, 304.0f}, 2)});
+
+    run(pasture, Command{}, 300);
+
+    for (std::size_t a = 0; a + 1 < 3; ++a)
+    {
+        for (std::size_t b = a + 1; b < 3; ++b)
+        {
+            EXPECT_GE(length(pasture.sheep(a).position - pasture.sheep(b).position),
+                      2.0f * kSheepRadius)
+                << "as ovelhas " << a << " e " << b << " continuam embaralhadas";
+        }
+    }
 }

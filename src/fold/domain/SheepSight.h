@@ -20,7 +20,9 @@ namespace fold::domain {
 /// | um lobo | `Threat`, alcance = `kWolfMenace` |
 /// | arvore, pedra, mourao | `Solid`, raio = o corpo |
 /// | a cerca | vem a parte: nao e circulo |
-/// | outra ovelha | **nada, por enquanto** — `Kin` chega no 05h com quem o le |
+/// | outra ovelha VIVA | `Kin`, raio = o corpo dela |
+/// | uma ovelha morta | **nada** — ela nao atrapalha ninguem |
+/// | ela mesma | nada, obviamente — ver a nota no `.cpp` |
 ///
 /// O `Pasture` chama isto e nao sabe de nada disso. Ele sequencia; quem sabe o que
 /// um lobo significa para uma ovelha e a ovelha.

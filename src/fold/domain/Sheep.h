@@ -4,17 +4,6 @@
 
 namespace fold::domain {
 
-/// Os parametros com que o cerebro decide.
-///
-/// Todas as ovelhas pensam igual — o que muda de uma para outra sao os NUMEROS
-/// que entram na mesma conta. E a forma que o dono pediu, e ela tem uma
-/// propriedade que vale registrar: **o valor padrao preserva o jogo de hoje**.
-/// O parametro existe, o lugar esta pronto, e nada muda ate alguem dar outro
-/// valor a uma ovelha.
-///
-/// Ha um so por enquanto, e nao cinco: um campo que ninguem le e a antecipacao
-/// que a casa cobra das libs. Os proximos nascem com o comportamento que os
-/// consultar — a sociabilidade com o "agrupar", a coragem com o contagio.
 /// Ate onde ela ENXERGA.
 ///
 /// O filtro de percepcao usa este raio, e nada fora dele chega ao cerebro.
@@ -42,6 +31,18 @@ inline constexpr float kSheepSight = 140.0f;
 /// esperanca de quem escreveu a regra.
 inline constexpr int kSheepAttempts = 3;
 
+/// Os parametros com que o cerebro decide.
+///
+/// Todas as ovelhas pensam igual — o que muda de uma para outra sao os NUMEROS
+/// que entram na mesma conta. E a forma que o dono pediu, e ela tem uma
+/// propriedade que vale registrar: **o valor padrao preserva o jogo de hoje**.
+/// O parametro existe, o lugar esta pronto, e nada muda ate alguem dar outro
+/// valor a uma ovelha.
+///
+/// Cada campo aqui nasceu com o comportamento que o LE, e nunca antes: o
+/// `alertness` com a fuga (degrau 02), a `sight` e o `attempts` com a percepcao
+/// filtrada e o desvio (05e). O proximo previsto e a coragem, com o contagio de
+/// susto do 05i.
 struct Temperament
 {
     /// Multiplica o alcance PERCEBIDO de uma ameaca. Menor que 1, ela deixa o
@@ -62,27 +63,25 @@ struct Temperament
 /// porque a fuga precisa saber de onde ela sai.
 inline constexpr float kSheepRadius = 9.0f;
 
-/// # Como a ovelha resolve estar onde nao pode estar
-///
-/// Quanto do empurrao ela absorve, por tipo de vizinho. Estes numeros eram, ate o
-/// degrau 05d, *consequencia de qual funcao o `Pasture` chamava com quais
-/// argumentos* — a politica existia, mas nao havia onde le-la nem onde discordar
-/// dela. Agora ela mora aqui, com quem cede.
-///
-/// **Contra outra ovelha, metade cada.** Nenhuma das duas tem prioridade sobre a
-/// outra, e um empurrao simetrico e o unico que nao depende de quem chegou
-/// primeiro na lista.
-inline constexpr float kSheepYieldsToSheep = 0.5f;
-
-/// **Contra arvore, pedra ou mourao, ela sai inteira.** O solido nao cede coisa
-/// nenhuma — e a mesma razao pela qual eles sao a restricao DURA do passo, e a
-/// razao de nao existir `kTreeYieldsTo*`: a arvore nao e um ator.
-inline constexpr float kSheepYieldsToSolid = 1.0f;
-
-/// E nao ha `kSheepYieldsToDog`, de proposito: **o cao nao e solido para a
-/// ovelha**. Ela nunca e empurrada por ele, so foge dele — e a fronteira-titulo
-/// inteira do jogo esta nessa ausencia. Quem cede naquele encontro e o cao, e o
-/// numero esta na `Dog.h`.
+// --- E COMO ELA RESOLVE ESTAR ONDE NAO PODE ESTAR? Ela nao chega la ---
+//
+// Ate o degrau 05h havia aqui um `kSheepYieldsToSheep = 0.5f` (metade cada) e um
+// `kSheepYieldsToSolid = 1.0f`, e os dois morreram com as linhas que os liam.
+//
+// A ovelha passou a EVITAR a vizinha, e nao a ser acomodada depois. Com isso
+// morreu a separacao — a ultima coisa no passo que a movia sem ela ter escolhido —
+// e, junto, a correcao que a tirava das arvores, que so existia para consertar a
+// separacao.
+//
+// **Nao ha mais nada para calibrar porque nao ha mais empurrao.** A frase que o
+// `0.5` guardava — *duas ovelhas sao iguais, nenhuma tem prioridade* — continua
+// verdadeira e mudou de forma: cada uma desvia da outra, o que e simetrico por
+// construcao em vez de por um numero.
+//
+// E nunca houve um `kSheepYieldsToDog`, de proposito: **o cao nao e solido para a
+// ovelha**. Ela nunca e empurrada por ele, so foge dele — e a fronteira-titulo
+// inteira do jogo esta nessa ausencia. O `kDogYields*` sobrevive na `Dog.h`, e vai
+// sobreviver sempre: o cao nao tem cerebro, e quem o dirige e o jogador.
 
 /// A velocidade da fuga, e ela e CONSTANTE — nao acelera quando o cao chega
 /// perto.
