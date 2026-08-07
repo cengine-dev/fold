@@ -7,6 +7,26 @@
 #include "fold/domain/Graze.h"     // kGrazeSpeed
 
 namespace fold::domain {
+namespace {
+
+/// Esta ameaca assusta ESTA ovelha, agora?
+///
+/// O TEMPERAMENTO entra aqui, e so aqui: ele estica ou encolhe o alcance
+/// PERCEBIDO. Uma ovelha mansa (`alertness < 1`) deixa o cao chegar mais perto;
+/// uma arisca dispara antes. Com o valor padrao (1), o alcance e exatamente o do
+/// degrau 02.
+///
+/// Encostar no limite nao conta, e estar em cima dela tampouco — nao ha direcao
+/// para fugir, e quem chama so precisa nao receber um vetor invalido.
+[[nodiscard]] bool scares(const Sheep& sheep, const Seen& threat)
+{
+    const float reach = threat.radius * sheep.temperament.alertness;
+    const float distanceSquared = lengthSquared(sheep.position - threat.position);
+
+    return distanceSquared < reach * reach && distanceSquared != 0.0f;
+}
+
+} // namespace
 
 Decision decide(const Sheep& sheep, const Perception& around)
 {
@@ -17,36 +37,52 @@ Decision decide(const Sheep& sheep, const Perception& around)
     // linha dura. Dar peso por distancia seria trocar a linha por uma curva, e o
     // jogador deixaria de conseguir prever o rebanho.
     //
-    // Peso por ORIGEM e outra coisa, e chega no degrau 05g: o lobo mata e o cao
-    // nao, e hoje ela trata os dois como iguais — entre os dois ela congela, e
-    // congelar ali e morrer. Medido: **0,52 s de vida contra 3,05 s** com o cao
-    // longe.
+    // # O MEDO TEM POSTO (degrau 05g)
+    //
+    // Ate aqui todo medo pesava igual, e o resultado era medido: uma ovelha entre
+    // o cao e o lobo tinha os dois vetores cancelados e **congelava**. Ela vivia
+    // **0,52 s**, contra **3,05 s** com o mesmo lobo e o cao longe — e quem a
+    // matava era a ferramenta do jogador.
+    //
+    // A saida obvia seria dar peso ao lobo e somar tudo. Este jogo recusa pesos
+    // desde o degrau 02, e a razao continua valendo. A arbitragem e por ORDEM,
+    // como a de "medo ganha do pasto": **so o posto mais alto e ouvido**.
+    //
+    // Sao duas passadas sobre a mesma lista, e nao uma com peso — o que garante
+    // que nao ha nada para calibrar.
+    int highest = 0;
+    bool anyone = false;
+
+    for (std::size_t i = 0; i < around.count; ++i)
+    {
+        const Seen& thing = around.seen[i];
+        if (thing.role != Role::Threat || !scares(sheep, thing))
+        {
+            continue;
+        }
+
+        if (!anyone || thing.rank > highest)
+        {
+            highest = thing.rank;
+            anyone = true;
+        }
+    }
+
     Vec2 away;
     int  scaring = 0;
 
     for (std::size_t i = 0; i < around.count; ++i)
     {
         const Seen& thing = around.seen[i];
-        if (thing.role != Role::Threat)
+
+        // As de posto menor nem entram na conta: nao ha mistura. E o que faz o
+        // jogador conseguir dizer de quem a ovelha esta fugindo olhando a tela.
+        if (thing.role != Role::Threat || thing.rank != highest || !scares(sheep, thing))
         {
             continue;
         }
 
-        // O TEMPERAMENTO entra aqui, e so aqui: ele estica ou encolhe o alcance
-        // percebido. Uma ovelha mansa (alertness < 1) deixa o cao chegar mais
-        // perto; uma arisca dispara antes. Com o valor padrao (1), o alcance e
-        // exatamente o do degrau 02.
-        const float reach = thing.radius * sheep.temperament.alertness;
-
-        const Vec2  gap = sheep.position - thing.position;
-        const float distanceSquared = lengthSquared(gap);
-
-        if (distanceSquared >= reach * reach || distanceSquared == 0.0f)
-        {
-            continue; // fora do alcance, na borda dele, ou em cima dela
-        }
-
-        away += normalized(gap);
+        away += normalized(sheep.position - thing.position);
         ++scaring;
     }
 

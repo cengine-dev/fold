@@ -26,7 +26,7 @@ void look(const Sheep& sheep, const World& world, std::vector<Seen>& into)
     // arquivo — ela e atributo do cao e cresce com os aprimoramentos do degrau 07.
     if (world.dog != nullptr && withinSight(sheep.position, sight, world.dog->position, kDogRadius))
     {
-        into.push_back(Seen{world.dog->position, world.dog->presence, Role::Threat});
+        into.push_back(Seen{world.dog->position, world.dog->presence, Role::Threat, kDogRank});
     }
 
     // OS LOBOS, com o alcance deles. O cerebro nao vai saber qual e qual.
@@ -35,7 +35,7 @@ void look(const Sheep& sheep, const World& world, std::vector<Seen>& into)
         const Wolf& wolf = world.wolves[i];
         if (withinSight(sheep.position, sight, wolf.position, kWolfRadius))
         {
-            into.push_back(Seen{wolf.position, kWolfMenace, Role::Threat});
+            into.push_back(Seen{wolf.position, kWolfMenace, Role::Threat, kWolfRank});
         }
     }
 

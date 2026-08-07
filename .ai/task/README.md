@@ -73,7 +73,7 @@ de o consumidor forcar (ADR 0002).
 | 05e | [O vocabulario da percepcao](05e-o-vocabulario-da-percepcao.md) | done | Dominio | *(correcao de rota)* **papel, e nao especie** |
 | 05f | [O cerebro do lobo](05f-o-cerebro-do-lobo.md) | done | Dominio | a ultima IA sai do `Pasture` |
 | 05f-b | [O lobo olha por onde anda](05f-b-o-lobo-olha-por-onde-anda.md) | done | Dominio | fecha a divida do 05f; **a 2a afirmacao falsa** |
-| 05g | O medo tem posto | todo | Dominio | **o 0,52 s**: lobo ganha do cao |
+| 05g | [O medo tem posto](05g-o-medo-tem-posto.md) | done | Dominio | **o 0,52 s**: lobo ganha do cao |
 | 05h | `Kin`: contagio de susto | todo | Dominio | vizinhas, sem coesao de graca |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
 | 07 | Dominio: XP, nivel e a oferta | todo | Dominio | **progressao entre rodadas** |

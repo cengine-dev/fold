@@ -15,7 +15,9 @@ using fold::domain::decide;
 using fold::domain::Fence;
 using fold::domain::grazing;
 using fold::domain::kFence;
+using fold::domain::kDogRank;
 using fold::domain::kGrazeSpeed;
+using fold::domain::kWolfRank;
 using fold::domain::kSheepFleeSpeed;
 using fold::domain::kSheepRadius;
 using fold::domain::kTreeRadius;
@@ -50,6 +52,22 @@ namespace {
 constexpr float kAgainstTheBottomFence = kSheepRadius + 0.5f;
 
 constexpr float kStride = kSheepFleeSpeed * kStep;
+
+/// O cao e o lobo como o filtro dela os entrega — **com o posto junto**.
+///
+/// Os testes acima montam `Seen` a mao sem posto, e por isso medem o caso do
+/// EMPATE (duas ameacas iguais). Os daqui para baixo usam estes, porque o que
+/// eles afirmam so existe quando os postos diferem — a licao do 05f: um teste
+/// precisa CONTER o que a afirmacao mede.
+[[nodiscard]] Seen dogAt(const Vec2 where)
+{
+    return Seen{where, 60.0f, Role::Threat, kDogRank};
+}
+
+[[nodiscard]] Seen wolfAt(const Vec2 where)
+{
+    return Seen{where, 82.0f, Role::Threat, kWolfRank};
+}
 
 } // namespace
 
@@ -470,4 +488,96 @@ TEST(SheepBrainTest, SheOnlyAvoidsWhatSheWasGIVEN)
     // E as duas na velocidade cheia: enxergar a cerca nao a faz fugir mais devagar.
     EXPECT_NEAR(length(blind.move), kStride, 1e-4f);
     EXPECT_NEAR(length(seen.move), kStride, 1e-4f);
+}
+
+// --- degrau 05g: o medo tem posto ---
+
+TEST(SheepBrainTest, BetweenTheDogAndAWolfSheDoesNotFREEZE)
+{
+    // ESTE e o defeito que o degrau existe para consertar, e ele foi MEDIDO no
+    // jogo antes de virar regra:
+    //
+    // | cenario | quanto ela vive |
+    // |---|---|
+    // | lobo chegando, cao longe | 3,05 s |
+    // | lobo chegando, cao do outro lado | **0,52 s** |
+    //
+    // Seis vezes menos — e quem a matava era a ferramenta do jogador. Os dois
+    // vetores se cancelavam, ela parava, e parar entre um cao e um lobo e morrer.
+    const Sheep               sheep{{500.0f, 300.0f}};
+    const std::vector<Seen>   pincer{dogAt({450.0f, 300.0f}), wolfAt({560.0f, 300.0f})};
+
+    const auto decision = decide(sheep, seeing(pincer));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(length(decision.move), kStride, 1e-4f); // anda, e na velocidade cheia
+    EXPECT_LT(decision.move.x, 0.0f);                   // para longe do LOBO
+}
+
+TEST(SheepBrainTest, TheRankDoesNotBLEND_TheLowerOneIsNotHeardAtAll)
+{
+    // A arbitragem e por ORDEM, e nao por peso: com um lobo no alcance, o cao nem
+    // entra na conta. Nao ha mistura e nao ha numero para calibrar — e e isso que
+    // faz o jogador conseguir dizer de quem ela esta fugindo olhando a tela.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    // O lobo exatamente ao norte. Se o cao contasse com QUALQUER peso, a fuga
+    // sairia torta para o sul-oeste.
+    const std::vector<Seen> both{dogAt({540.0f, 300.0f}), wolfAt({500.0f, 240.0f})};
+
+    const auto decision = decide(sheep, seeing(both));
+
+    EXPECT_NEAR(decision.move.x, 0.0f, 1e-4f); // exatamente para o sul
+    EXPECT_GT(decision.move.y, 0.0f);
+}
+
+TEST(SheepBrainTest, AWolfOutOfRangeDoesNotSILENCETheDog)
+{
+    // A armadilha do posto, e ela e a mesma familia do "portao novo na frente do
+    // portao antigo" do 05e: se o posto fosse consultado ANTES do alcance, um lobo
+    // longe calaria o cao — e o rebanho viraria pedra na frente do jogador sem
+    // nada explicar.
+    //
+    // O alcance vem primeiro; o posto so arbitra entre quem ja assusta.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> far{dogAt({460.0f, 300.0f}),      // 40 < 60: assusta
+                                wolfAt({500.0f, 900.0f})};    // 600 > 82: nao assusta
+
+    const auto decision = decide(sheep, seeing(far));
+
+    ASSERT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_GT(decision.move.x, 0.0f); // foge do CAO, para o leste
+}
+
+TEST(SheepBrainTest, TwoThreatsOfTheSAMERankStillSumAsBefore)
+{
+    // O posto so decide entre DIFERENTES. Entre iguais, a regra continua sendo a
+    // soma de unitarios do degrau 05c — inclusive o cancelamento, que e o
+    // comportamento certo para dois lobos: nao ha para onde correr.
+    const Sheep             sheep{{500.0f, 300.0f}};
+    const std::vector<Seen> twoWolves{wolfAt({500.0f, 260.0f}), wolfAt({500.0f, 340.0f})};
+
+    const auto decision = decide(sheep, seeing(twoWolves));
+
+    EXPECT_EQ(decision.behaviour, Behaviour::Fleeing);
+    EXPECT_NEAR(length(decision.move), 0.0f, 1e-3f);
+}
+
+TEST(SheepBrainTest, ThreeWolvesAndADog_OnlyTheWolvesAreHeard)
+{
+    // O caso do jogo: varias ameacas de postos misturados. As tres de cima somam
+    // entre si; o cao nao existe para ela.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> mixed{dogAt({500.0f, 260.0f}), wolfAt({460.0f, 300.0f}),
+                                  wolfAt({470.0f, 310.0f}), wolfAt({465.0f, 290.0f})};
+
+    const auto decision = decide(sheep, seeing(mixed));
+
+    // Os tres lobos estao a OESTE: ela vai para leste. Se o cao (ao norte)
+    // contasse, haveria componente para o sul.
+    EXPECT_GT(decision.move.x, 0.0f);
+    EXPECT_NEAR(decision.move.y, 0.0f, kStride * 0.4f);
+    EXPECT_NEAR(length(decision.move), kStride, 1e-4f);
 }

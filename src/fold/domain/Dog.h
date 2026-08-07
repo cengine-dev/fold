@@ -50,6 +50,17 @@ inline constexpr float kDogRadius = 11.0f;
 /// existe para sustentar. Ela vivia como uma escolha de argumentos dentro do
 /// `Pasture` — `pushOut(m_dog.position, ...)` e nunca o contrario —, o que
 /// significa que o dia em que alguem trocasse a ordem por engano, nada avisaria.
+/// O posto do medo que ele causa, e ele e o de BAIXO.
+///
+/// O cao empurra e nao machuca. Diante de qualquer coisa que mate, a ovelha tem
+/// mais o que fazer do que se importar com ele — e e por isso que este numero e
+/// menor que o `kWolfRank`.
+///
+/// A consequencia e de jogo, e ela e dura: **com um lobo no alcance dela, o cao
+/// para de conseguir pastorear aquela ovelha.** Espantar o lobo primeiro deixa de
+/// ser boa ideia e passa a ser a unica.
+inline constexpr int kDogRank = 0;
+
 inline constexpr float kDogYieldsToSheep = 1.0f;
 inline constexpr float kDogYieldsToSolid = 1.0f;
 

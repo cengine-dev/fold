@@ -126,6 +126,12 @@ inline constexpr float kWolfMenace = 82.0f;
 /// pararia junto.
 inline constexpr float kWolfDistraction = 90.0f;
 
+/// O posto do medo que ele causa. Maior que o do cao, e a diferenca e a unica
+/// coisa que importa: **o lobo mata, o cao nao.**
+///
+/// Ver `Seen::rank` para a medicao que obrigou este numero a existir.
+inline constexpr int kWolfRank = 1;
+
 /// Dano por segundo enquanto o lobo esta encostado no cao.
 ///
 /// Ele e por SEGUNDO, e nao por mordida com recarga, e isso e escolha: sem

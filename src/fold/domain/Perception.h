@@ -52,6 +52,30 @@ struct Seen
     Vec2  position = {};
     float radius = 0.0f;
     Role  role = Role::Solid;
+
+    /// Para uma AMEACA: quem manda quando ha mais de uma.
+    ///
+    /// # Por que um posto, e nao um peso
+    ///
+    /// Somando medos como iguais, uma ovelha entre o cao e o lobo tem os dois
+    /// vetores cancelados e **congela**. Medido: ela vive **0,52 s**, contra
+    /// **3,05 s** com o mesmo lobo e o cao longe. Seis vezes menos — e quem a mata
+    /// e a ferramenta do jogador.
+    ///
+    /// A saida obvia seria dar PESO ao lobo e somar tudo. Este jogo recusa pesos
+    /// desde o degrau 02, e a razao continua valendo: peso vira calibragem, e
+    /// calibragem e o que torna o rebanho imprevisivel. A arbitragem aqui e a
+    /// mesma do resto do cerebro — **por ordem**:
+    ///
+    /// > So a ameaca de maior posto e ouvida. As de posto menor nem entram na
+    /// > conta.
+    ///
+    /// Nao ha mistura, nao ha numero para ajustar, e o jogador consegue dizer de
+    /// quem a ovelha esta fugindo olhando a tela.
+    ///
+    /// Os valores moram com quem os tem — `kDogRank` na `Dog.h`, `kWolfRank` na
+    /// `Wolf.h` —, e nao aqui: este arquivo nao sabe o que e um lobo.
+    int rank = 0;
 };
 
 /// O que existe no pasto, sem dono e sem opiniao.

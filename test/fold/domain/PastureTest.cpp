@@ -742,3 +742,34 @@ TEST(PastureTest, NOBODYEverEndsAStepInsideAnything)
         }
     }
 }
+
+TEST(PastureTest, TheDOGNoLongerHelpsTheWolfKillHer)
+{
+    // O degrau 05g medido no jogo inteiro, e nao no cerebro sozinho.
+    //
+    // Antes do posto, a ovelha entre o cao e o lobo tinha os dois medos cancelados
+    // e congelava: **0,52 s de vida contra 3,05 s** com o mesmo lobo e o cao longe.
+    // Quem a matava era a ferramenta do jogador, e nada na tela explicava por que.
+    //
+    // Agora os dois cenarios sao iguais — o cao deixou de ser cumplice.
+    const Sheep sheep{{500.0f, 300.0f}};
+    const Wolf  wolf = fold::domain::stalking({570.0f, 300.0f}, 0);
+
+    const auto livesFor = [&](const Dog& dog) {
+        Pasture pasture(dog, {sheep}, {}, Pen{}, {wolf});
+        for (int i = 0; i < 60 * 20; ++i)
+        {
+            if (pasture.step(Command{}).sheepLost > 0)
+            {
+                return i;
+            }
+        }
+        return -1;
+    };
+
+    const int pinned = livesFor(Dog{{450.0f, 300.0f}}); // o cao do outro lado dela
+    const int alone = livesFor(Dog{{100.0f, 300.0f}});  // longe demais para assustar
+
+    ASSERT_GT(pinned, 0);
+    EXPECT_EQ(pinned, alone) << "o cao ainda esta atrapalhando a fuga dela";
+}
