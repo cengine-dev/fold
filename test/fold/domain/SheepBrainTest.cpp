@@ -20,6 +20,7 @@ using fold::domain::kGrazeSpeed;
 using fold::domain::kWolfRank;
 using fold::domain::kSheepFleeSpeed;
 using fold::domain::kSheepRadius;
+using fold::domain::kKeepRunning;
 using fold::domain::kStartleReach;
 using fold::domain::kTreeRadius;
 using fold::domain::kStep;
@@ -174,17 +175,68 @@ TEST(SheepBrainTest, CorneredSheRunsPERPENDICULAR)
     EXPECT_NEAR(sideways.move.y, 0.0f, kStride * 0.2f); // e nem para cima nem para baixo
 }
 
-TEST(SheepBrainTest, PinnedBetweenTwoThreatsSheIsStillALARMED)
+TEST(SheepBrainTest, PinnedBetweenTwoThreatsSheEscapesSIDEWAYS)
 {
-    // O estado importa mesmo sem movimento: e o que o som e a arte leem, e o que
-    // impede a ovelha de pastar tranquila entre dois lobos.
-    const Sheep               sheep{{500.0f, 300.0f}};
-    const std::vector<Seen> pincer{Seen{{500.0f, 260.0f}, 82.0f, Role::Threat}, Seen{{500.0f, 340.0f}, 82.0f, Role::Threat}};
+    // # O dono achou isto JOGANDO, e o teste antigo afirmava o defeito
+    //
+    // Ate o degrau 05j havia aqui um `PinnedBetweenTwoThreatsSheIsStillALARMED`,
+    // cobrando que ela ficasse **parada** entre duas ameacas opostas. Era coerente
+    // com a regra da epoca (a soma dos unitarios cancela, e nao sobra direcao), e
+    // eu tinha ate defendido isso: *"ela esta encurralada, e nao ha para onde
+    // correr"*.
+    //
+    // Nao era verdade. Ha para onde correr — **pelo lado**. A linha que une as
+    // duas ameacas e a unica direcao ruim; qualquer coisa rente a ela afasta das
+    // duas ao mesmo tempo. Um bicho espremido nao congela esperando ser comido.
+    //
+    // Com os dois lobos do pasto ladeando uma ovelha, ela travava. O dono viu na
+    // tela e apontou o conserto certo: *"se adicionarmos mais inteligencia a
+    // ovelha, provavelmente esse gap se resolveria de dentro da ovelha para
+    // fora"*. Nenhum agente externo precisou existir.
+    const Sheep             sheep{{500.0f, 300.0f}};
+    const std::vector<Seen> pincer{wolfAt({500.0f, 260.0f}), wolfAt({500.0f, 340.0f})};
 
     const auto decision = decide(sheep, seeing(pincer));
 
     EXPECT_EQ(decision.behaviour, Behaviour::Fleeing);
-    EXPECT_NEAR(length(decision.move), 0.0f, 1e-3f);
+    EXPECT_NEAR(length(decision.move), kStride, 1e-4f);  // ela ANDA
+    EXPECT_NEAR(decision.move.y, 0.0f, 1e-4f);           // e sai pela perpendicular
+    EXPECT_GT(std::abs(decision.move.x), 1.0f);
+}
+
+TEST(SheepBrainTest, TwoSheepPinnedTheSameWayEscapeToOPPOSITESides)
+{
+    // O lado e desempatado pela deriva DELA — o mesmo desempate do deslize na
+    // cerca, e pelas mesmas duas razoes: congelada durante a fuga (entao estavel,
+    // sem tremida) e diferente entre ovelhas (entao o rebanho se abre em vez de
+    // virar fila).
+    const std::vector<Seen> pincer{wolfAt({500.0f, 260.0f}), wolfAt({500.0f, 340.0f})};
+
+    Sheep first = grazing({500.0f, 300.0f}, 0);
+    Sheep second = grazing({500.0f, 300.0f}, 1);
+
+    EXPECT_LT(decide(first, seeing(pincer)).move.x * decide(second, seeing(pincer)).move.x, 0.0f);
+}
+
+TEST(SheepBrainTest, OPPOSITEThreatsCancelNoMatterHowFarApartTheyAre)
+{
+    // Uma consequencia do "sem pesos" que so aparece medindo, e que eu errei ao
+    // escrever este teste: **a distancia nao desempata**.
+    //
+    // Um lobo a 20 e outro a 75, em lados opostos, cancelam EXATAMENTE igual a
+    // dois lobos a 40 — porque os dois entram como vetores de comprimento 1. Nao
+    // ha "o mais perto pesa mais"; ha "esta no alcance ou nao esta".
+    //
+    // Isso torna a escapada pela perpendicular mais importante do que parecia: ela
+    // nao cobre so o caso simetrico e raro, cobre **qualquer** par oposto.
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    const std::vector<Seen> uneven{wolfAt({500.0f, 280.0f}), wolfAt({500.0f, 375.0f})};
+
+    const auto decision = decide(sheep, seeing(uneven));
+
+    EXPECT_NEAR(length(decision.move), kStride, 1e-4f); // ela anda
+    EXPECT_NEAR(decision.move.y, 0.0f, 1e-4f);          // pelo lado, e nao para longe do mais perto
 }
 
 // --- o temperamento ---
@@ -563,18 +615,24 @@ TEST(SheepBrainTest, AWolfOutOfRangeDoesNotSILENCETheDog)
     EXPECT_GT(decision.move.x, 0.0f); // foge do CAO, para o leste
 }
 
-TEST(SheepBrainTest, TwoThreatsOfTheSAMERankStillSumAsBefore)
+TEST(SheepBrainTest, TwoThreatsOfTheSAMERankStillSUM)
 {
     // O posto so decide entre DIFERENTES. Entre iguais, a regra continua sendo a
-    // soma de unitarios do degrau 05c — inclusive o cancelamento, que e o
-    // comportamento certo para dois lobos: nao ha para onde correr.
-    const Sheep             sheep{{500.0f, 300.0f}};
-    const std::vector<Seen> twoWolves{wolfAt({500.0f, 260.0f}), wolfAt({500.0f, 340.0f})};
+    // soma de unitarios do degrau 05c.
+    //
+    // (A frase que estava aqui — *"inclusive o cancelamento, que e o comportamento
+    // certo para dois lobos: nao ha para onde correr"* — era falsa, e o degrau 05j
+    // a desfez. Ha para onde correr: pelo lado.)
+    const Sheep sheep{{500.0f, 300.0f}};
+
+    // Os dois ao norte, um a leste e um a oeste: a soma aponta para o sul.
+    const std::vector<Seen> twoWolves{wolfAt({460.0f, 260.0f}), wolfAt({540.0f, 260.0f})};
 
     const auto decision = decide(sheep, seeing(twoWolves));
 
     EXPECT_EQ(decision.behaviour, Behaviour::Fleeing);
-    EXPECT_NEAR(length(decision.move), 0.0f, 1e-3f);
+    EXPECT_NEAR(decision.move.x, 0.0f, 1e-4f);
+    EXPECT_GT(decision.move.y, 0.0f);
 }
 
 TEST(SheepBrainTest, ThreeWolvesAndADog_OnlyTheWolvesAreHeard)
@@ -754,4 +812,55 @@ TEST(SheepBrainTest, AQuietNeighbourIsNotAnAlarm)
     const std::vector<Seen> calm{bolting({520.0f, 300.0f}, {})};
 
     EXPECT_EQ(decide(sheep, seeing(calm)).behaviour, Behaviour::Grazing);
+}
+
+// --- degrau 05j: a histerese que tirou o tremor da borda ---
+
+TEST(SheepBrainTest, WhoIsALREADYRunningKeepsRunningALittleLonger)
+{
+    // O dono achou o tremor jogando: uma ovelha presa contra a cerca, com o lobo
+    // distraido pelo cao, **cavalgava a borda do alcance** — saia fugindo, a
+    // deriva do pasto a trazia de volta para dentro, e ela fugia de novo.
+    //
+    // Medido, em 8 segundos: **77 trocas de comportamento**. Com a histerese em
+    // 1,10, onze.
+    //
+    // Nao e suavizacao — isso seria a resposta GRADUAL que o degrau 02 recusou.
+    // Continuam duas linhas DURAS: comeca a fugir a 82, so para a ~90.
+    Sheep sheep{{500.0f, 300.0f}};
+
+    // A 85 do lobo: fora do alcance de COMECAR (82), dentro do de CONTINUAR (90).
+    const std::vector<Seen> wolf{wolfAt({415.0f, 300.0f})};
+
+    EXPECT_EQ(decide(sheep, seeing(wolf)).behaviour, Behaviour::Grazing);
+
+    sheep.bolting = {1.0f, 0.0f}; // ela ja estava fugindo
+    EXPECT_EQ(decide(sheep, seeing(wolf)).behaviour, Behaviour::Fleeing);
+}
+
+TEST(SheepBrainTest, TheHysteresisHasAnEND_SheDoesNotRunForever)
+{
+    // O alcance de continuar tambem e uma linha dura, e nao um "enquanto quiser".
+    // Passou dela, ela para — senao a fuga viraria um estado do qual nao se sai.
+    Sheep sheep{{500.0f, 300.0f}};
+    sheep.bolting = {1.0f, 0.0f};
+
+    const std::vector<Seen> wolf{wolfAt({405.0f, 300.0f})}; // 95 > 82 * 1,10
+
+    EXPECT_EQ(decide(sheep, seeing(wolf)).behaviour, Behaviour::Grazing);
+}
+
+TEST(SheepBrainTest, TheHysteresisDoesNotStretchTheSTARTINGLine)
+{
+    // A promessa do degrau 02 fica intacta para quem esta parada: chegar a 82 e o
+    // que faz o lobo assustar, e nao 90. O jogador continua aprendendo UM numero
+    // para "quando ela dispara" — o segundo so diz quando ela sossega.
+    const Sheep resting{{500.0f, 300.0f}};
+    ASSERT_FLOAT_EQ(lengthSquared(resting.bolting), 0.0f);
+
+    const std::vector<Seen> justOutside{wolfAt({500.0f - 83.0f, 300.0f})};
+    const std::vector<Seen> justInside{wolfAt({500.0f - 81.0f, 300.0f})};
+
+    EXPECT_EQ(decide(resting, seeing(justOutside)).behaviour, Behaviour::Grazing);
+    EXPECT_EQ(decide(resting, seeing(justInside)).behaviour, Behaviour::Fleeing);
 }

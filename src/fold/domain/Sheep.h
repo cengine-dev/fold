@@ -108,6 +108,66 @@ inline constexpr float kSheepFleeSpeed = 70.0f;
 /// caracteristica, entao nao viram dois numeros.
 inline constexpr float kStartleReach = 55.0f;
 
+/// Quanto o alcance de uma ameaca CRESCE para quem ja esta fugindo dela.
+///
+/// # Duas linhas duras em vez de uma, e o defeito que obrigou a isso
+///
+/// O dono achou jogando: uma ovelha presa contra a cerca, com o lobo distraido
+/// pelo cao, ficava **vibrando no lugar**. Medido, em um segundo ela andava 13,3
+/// unidades e saia 0,7 do lugar:
+///
+/// ```
+/// lobo a 80,1 DENTRO -> dx = -1,167   (foge)
+/// lobo a 82,7 fora   -> dx = +0,117   (pasta, e a deriva a traz de volta)
+/// lobo a 82,0 DENTRO -> foge de novo
+/// ```
+///
+/// Ela **cavalgava a borda** do alcance. E o mesmo fenomeno que o degrau 02 ja
+/// tinha medido no cao — e que obrigou a mudar o `kWalkSpeed` de 55 para 40. La
+/// ele e util (o rebanho anda na velocidade de quem empurra); presa na cerca, ele
+/// vira tremor.
+///
+/// # Por que histerese, e nao resposta gradual
+///
+/// Suavizar a fuga perto da borda seria a resposta GRADUAL que o degrau 02
+/// recusou por escrito: ela troca a linha dura por uma curva, e o jogador deixa de
+/// conseguir prever o rebanho.
+///
+/// A histerese nao suaviza nada. Continuam sendo linhas duras — sao **duas**:
+/// ela comeca a fugir a 82 e so para quando estiver claramente fora, a ~94.
+/// Fugir vira um compromisso: comecou, vai ate sair de perto.
+///
+/// O custo, dito por inteiro: o alcance deixa de ser UM numero. "Chego a 82 e ela
+/// corre" continua valendo igual; "ela para" passou a depender de ela ja estar
+/// correndo. E meio grau menos legivel, e foi decisao do dono pagar por isso.
+///
+/// O estado que decide qual linha vale ja existia: o `bolting`, que ela publica
+/// desde o degrau 05i para as vizinhas se contagiarem. Nada de novo na ovelha.
+///
+/// # O numero foi escolhido MEDINDO duas coisas ao mesmo tempo
+///
+/// Ele briga com a decisao central do jogo: a histerese faz o cao que ANDA
+/// empurrar por mais tempo, e isso fecha a distancia entre andar e correr — que e
+/// exatamente o que o degrau 02 abriu ao trocar o `kWalkSpeed` de 55 para 40.
+///
+/// | valor | trocas de comportamento em 8s | vantagem de correr |
+/// |---|---|---|
+/// | 1,00 (sem histerese) | **77** | 24,15 |
+/// | 1,05 | 25 | 21,00 |
+/// | **1,10** | **11** | **24,15** |
+/// | 1,15 | 7 | 17,85 |
+/// | 1,25 | 5 | 18,90 |
+///
+/// **85% menos trocas, e a vantagem de correr intacta.** A coluna da direita
+/// oscila ~3 unidades porque o caso "andando" e ele mesmo um vaivem e a fase
+/// importa; afinar mais que isso seria ajustar ruido.
+///
+/// E uma nota de metodo: a primeira medicao do tremor usou DISTANCIA (andou muito,
+/// saiu pouco) e nao enxergou nada — porque pastar em circulo tambem anda sem sair
+/// do lugar, e isso e o desenho. O medidor certo e **quantas vezes ela muda de
+/// ideia**.
+inline constexpr float kKeepRunning = 1.10f;
+
 /// Uma ovelha: onde ela esta.
 ///
 /// Nao ha velocidade aqui, e isso e escolha. A ovelha nao tem inercia — ela foge

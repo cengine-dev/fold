@@ -20,7 +20,13 @@ namespace {
 /// para fugir, e quem chama so precisa nao receber um vetor invalido.
 [[nodiscard]] bool scares(const Sheep& sheep, const Seen& threat)
 {
-    const float reach = threat.radius * sheep.temperament.alertness;
+    // A HISTERESE: quem ja esta fugindo continua fugindo por mais um pedaco. Ver
+    // `kKeepRunning` — inclusive o tremor que ela existe para consertar, e o que
+    // ela custa.
+    const bool running = lengthSquared(sheep.bolting) > 0.0f;
+
+    const float reach =
+        threat.radius * sheep.temperament.alertness * (running ? kKeepRunning : 1.0f);
     const float distanceSquared = lengthSquared(sheep.position - threat.position);
 
     return distanceSquared < reach * reach && distanceSquared != 0.0f;
@@ -68,8 +74,10 @@ Decision decide(const Sheep& sheep, const Perception& around)
         }
     }
 
-    Vec2 away;
-    int  scaring = 0;
+    Vec2  away;
+    int   scaring = 0;
+    Vec2  fromNearest;
+    float nearest = 0.0f;
 
     for (std::size_t i = 0; i < around.count; ++i)
     {
@@ -82,7 +90,16 @@ Decision decide(const Sheep& sheep, const Perception& around)
             continue;
         }
 
-        away += normalized(sheep.position - thing.position);
+        const Vec2  gap = sheep.position - thing.position;
+        const float distance = lengthSquared(gap);
+
+        if (scaring == 0 || distance < nearest)
+        {
+            fromNearest = normalized(gap);
+            nearest = distance;
+        }
+
+        away += normalized(gap);
         ++scaring;
     }
 
@@ -92,21 +109,72 @@ Decision decide(const Sheep& sheep, const Perception& around)
     // havendo ameaca no alcance, o pasto nem e consultado.
     if (scaring > 0)
     {
-        // A soma pode dar ZERO: duas ameacas em lados exatamente opostos se
-        // cancelam. Ela esta encurralada, e nao ha para onde correr — entao ela
-        // nao corre, mas continua ASSUSTADA. O estado importa mesmo sem
-        // movimento: e o que o som e a arte leem, e o que impede a ovelha de
-        // pastar tranquila entre dois lobos.
-        const Vec2 wanted = normalized(away) * (kSheepFleeSpeed * kStep);
+        Vec2 direction = normalized(away);
+        Vec2 move;
+
+        if (lengthSquared(direction) >= 1e-6f)
+        {
+            move = viable(sheep.position, direction * (kSheepFleeSpeed * kStep), kSheepRadius, around,
+                          sheep.wander, attempts);
+        }
+        else
+        {
+            // # ESPREMIDA: a soma deu ZERO, e ela sai PELO LADO
+            //
+            // Duas ameacas em lados exatamente opostos se cancelam. Ate o degrau
+            // 05j a ovelha parava ali, e o dono achou isso jogando — com os dois
+            // lobos do pasto ladeando uma ovelha, ela ficava travada esperando ser
+            // comida.
+            //
+            // > "se adicionarmos mais inteligencia a ovelha, provavelmente esse
+            // > gap se resolveria de dentro da ovelha para fora"
+            //
+            // Ele estava certo, e o conserto nao precisou de ninguem de fora.
+            // **Bicho espremido entre dois nao congela: ele escapa pela
+            // perpendicular.** A linha que une as duas ameacas e a unica direcao
+            // ruim; qualquer coisa rente a ela afasta das duas ao mesmo tempo.
+            //
+            // A perpendicular sai da ameaca mais proxima. Com um par oposto da no
+            // mesmo — e ele e o caso comum, porque **a distancia nao desempata**:
+            // dois opostos cancelam esteja um a 20 e outro a 75, ja que ambos
+            // entram como vetores de comprimento 1.
+            const Vec2  sideways{-fromNearest.y, fromNearest.x};
+            const float side = dot(Vec2{std::cos(sheep.wander), std::sin(sheep.wander)}, sideways);
+
+            // O lado preferido e desempatado pela deriva DELA — estavel durante a
+            // fuga, e diferente entre ovelhas, entao duas espremidas lado a lado
+            // saem para lados opostos.
+            direction = side < 0.0f ? -sideways : sideways;
+            move = viable(sheep.position, direction * (kSheepFleeSpeed * kStep), kSheepRadius, around,
+                          sheep.wander, attempts);
+
+            // # E SE ESSE LADO ESTIVER FECHADO, ELA TENTA O OUTRO
+            //
+            // A segunda coisa que o dono achou jogando, e a que de fato prendia a
+            // ovelha: espremida entre dois lobos **e encostada na cerca**, um dos
+            // sentidos da perpendicular aponta para dentro da madeira e o outro
+            // para o campo livre. A deriva escolhe as cegas, e quando escolhia o
+            // fechado ela desistia ali — com um tremor, porque a cada quadro
+            // tentava de novo o mesmo lado bloqueado.
+            //
+            // Os dois sentidos afastam igualmente das ameacas: nao ha razao para
+            // preferir um deles quando o outro esta livre. Isto nao e uma segunda
+            // regra — e a primeira, olhando a alternativa antes de desistir.
+            if (lengthSquared(move) < 1e-6f)
+            {
+                direction = -direction;
+                move = viable(sheep.position, direction * (kSheepFleeSpeed * kStep), kSheepRadius,
+                              around, sheep.wander, attempts);
+            }
+        }
 
         // A deriva NAO avanca enquanto ela foge: ela volta a pastar de onde
         // parou, e o desempate do `viable()` fica estavel durante a corrida.
+        //
         // E ela PUBLICA a direcao — a intencao, e nao o que sobrou dela depois de
         // desviar de um tronco. As vizinhas se contagiam do medo dela, e nao da
         // arvore que estava no caminho.
-        return {Behaviour::Fleeing,
-                viable(sheep.position, wanted, kSheepRadius, around, sheep.wander, attempts),
-                sheep.wander, normalized(away)};
+        return {Behaviour::Fleeing, move, sheep.wander, direction};
     }
 
     // # NAO VIU NADA, MAS A VIZINHA DISPAROU (degrau 05i)

@@ -78,6 +78,7 @@ de o consumidor forcar (ADR 0002).
 | 05h-b | [O cao tambem decide](05h-b-o-cao-tambem-decide.md) | done | Dominio | o ultimo "decide e depois e corrigido" |
 | 05h-c | [Sem arbitro externo](05h-c-sem-arbitro-externo.md) | done | Dominio | `Separation` e `keepInside` MORREM |
 | 05i | [O contagio de susto](05i-o-contagio-de-susto.md) | done | Dominio | **salto unico**; alinhamento, nao coesao |
+| 05j | [Espremida, ela sai pelo lado](05j-espremida-ela-sai-pelo-lado.md) | in progress | Dominio | achado JOGANDO; a perpendicular |
 | 06 | Dominio: a fase e a corrida | todo | Dominio | o loop, a morte do cao, a escalada |
 | 07 | Dominio: XP, nivel e a oferta | todo | Dominio | **progressao entre rodadas** |
 | 08 | Dominio: habilidades e recarga | todo | Dominio | **a rotacao** |
